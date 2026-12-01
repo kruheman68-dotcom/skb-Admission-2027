@@ -2112,7 +2112,7 @@
       if (action === 'verifyTeacherCode') {
         if (payload.teacherCode !== 'TEACHER2570') return { success: false, message: 'ทดสอบ: ใช้รหัสครู TEACHER2570' };
         const existing = mockDB.applications.find(a => a.nationalId === payload.nationalId);
-        return { success: true, appId: 'SKW2570-0099', nationalId: payload.nationalId, teacherName: 'ครูสมชาย (ทดสอบ)', existingData: existing };
+        return { success: true, appId: 'SKB2570-2099', nationalId: payload.nationalId, teacherName: 'ครูสมชาย (ทดสอบ)', existingData: existing };
       }
       if (action === 'submitApplication') {
         const idx = mockDB.applications.findIndex(a => a.nationalId === payload.nationalId);
