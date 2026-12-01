@@ -1,0 +1,2161 @@
+<!DOCTYPE html>
+<html lang="th" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบรับสมัครนักเรียนออนไลน์ 2570 | โรงเรียนสวนกุหลาบวิทยาลัย สระบุรี</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Prompt -->
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Chart.js สำหรับกราฟหลังบ้าน Admin -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'sans-serif'],
+          },
+          colors: {
+            skPink: {
+              50: '#FCE4EC',
+              100: '#F8BBD0',
+              500: '#E91E63',
+              600: '#D81B60',
+              700: '#C2185B',
+            },
+            skBlue: {
+              50: '#E1F5FE',
+              100: '#B3E5FC',
+              500: '#0288D1',
+              600: '#0277BD',
+              700: '#01579B',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Prompt', sans-serif;
+      background-color: #F8FAFC;
+      color: #1E293B;
+    }
+    .gradient-sk {
+      background: linear-gradient(135deg, #E91E63 0%, #0288D1 100%);
+    }
+    .gradient-sk-soft {
+      background: linear-gradient(135deg, rgba(233, 30, 99, 0.08) 0%, rgba(2, 136, 209, 0.08) 100%);
+    }
+    /* สไตล์สำหรับการพิมพ์บัตรประจำตัวผู้สอบ */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printableExamCard, #printableExamCard * {
+        visibility: visible;
+      }
+      #printableExamCard {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        box-shadow: none !important;
+        border: 2px solid #000 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-skPink-500 selection:text-white">
+
+  <!-- ========================================================
+       GLOBAL LOADING OVERLAY (สัญลักษณ์กำลังโหลดข้อมูล)
+       ======================================================== -->
+  <div id="globalLoader" class="fixed inset-0 z-[100] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm transition-opacity">
+    <div class="bg-white p-6 rounded-2xl shadow-2xl flex flex-col items-center max-w-xs w-full mx-4 text-center border border-slate-100">
+      <div class="relative w-16 h-16 mb-4">
+        <div class="absolute inset-0 rounded-full border-4 border-skPink-100"></div>
+        <div class="absolute inset-0 rounded-full border-4 border-skPink-500 border-t-transparent animate-spin"></div>
+        <div class="absolute inset-2 rounded-full border-4 border-skBlue-500 border-b-transparent animate-spin" style="animation-direction: reverse; animation-duration: 1.5s;"></div>
+      </div>
+      <h3 id="loaderTitle" class="text-lg font-semibold text-slate-800">กำลังโหลดข้อมูล...</h3>
+      <p id="loaderSub" class="text-xs text-slate-500 mt-1">กรุณารอสักครู่ ระบบกำลังเชื่อมต่อฐานข้อมูล</p>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       CUSTOM TOAST / MODAL ALERT (แทน alert() ของเบราว์เซอร์)
+       ======================================================== -->
+  <div id="customAlertModal" class="fixed inset-0 z-[110] hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 transform transition-all border border-slate-100">
+      <div class="flex items-center gap-3 mb-3">
+        <div id="alertIconBox" class="w-10 h-10 rounded-full flex items-center justify-center bg-skPink-50 text-skPink-500 text-xl">
+          <i id="alertIcon" class="fa-solid fa-circle-info"></i>
+        </div>
+        <h3 id="alertTitle" class="text-lg font-bold text-slate-800">แจ้งเตือนจากระบบ</h3>
+      </div>
+      <p id="alertMessage" class="text-sm text-slate-600 leading-relaxed mb-6"></p>
+      <div class="flex justify-end gap-2">
+        <button id="alertCancelBtn" onclick="closeAlert()" class="hidden px-4 py-2 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">ยกเลิก</button>
+        <button id="alertConfirmBtn" onclick="closeAlert()" class="px-5 py-2.5 rounded-xl text-sm font-medium text-white gradient-sk shadow-md hover:opacity-90 transition">ตกลง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       1. NAVBAR (เมนูนำทางด้านบน Mobile-First)
+       ======================================================== -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-16 md:h-20">
+        <!-- โลโก้และชื่อโรงเรียน -->
+        <a href="#home" class="flex items-center gap-3 group">
+          <div class="w-10 h-10 md:w-12 md:h-12 rounded-xl gradient-sk p-0.5 shadow-md flex items-center justify-center shrink-0">
+            <div class="w-full h-full bg-white rounded-[10px] flex items-center justify-center">
+              <!-- ตราสัญลักษณ์จำลอง ส.ก.ส. -->
+              <svg class="w-7 h-7 md:w-8 md:h-8" viewBox="0 0 40 40" fill="none">
+                <circle cx="20" cy="20" r="18" stroke="#E91E63" stroke-width="2.5"/>
+                <path d="M12 24C12 18 20 12 20 12C20 12 28 18 28 24C28 28 24 31 20 31C16 31 12 28 12 24Z" fill="#0288D1" fill-opacity="0.2" stroke="#0288D1" stroke-width="2"/>
+                <text x="20" y="24" text-anchor="middle" fill="#E91E63" font-size="9" font-weight="bold">ส.ก.ส.</text>
+              </svg>
+            </div>
+          </div>
+          <div>
+            <span class="block text-sm md:text-base font-bold text-slate-800 leading-tight group-hover:text-skPink-600 transition">โรงเรียนสวนกุหลาบวิทยาลัย สระบุรี</span>
+            <span class="block text-[11px] md:text-xs text-skBlue-600 font-medium">Suankularb Wittayalai Saraburi School</span>
+          </div>
+        </a>
+
+        <!-- Desktop Menu -->
+        <nav class="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-600">
+          <a href="#home" class="hover:text-skPink-600 transition">หน้าแรก</a>
+          <a href="#tracks" class="hover:text-skPink-600 transition">แผนการเรียน</a>
+          <a href="#timeline" class="hover:text-skPink-600 transition">กำหนดการ</a>
+          <a href="#howto" class="hover:text-skPink-600 transition">ขั้นตอนสมัคร</a>
+          <a href="#status-section" class="hover:text-skBlue-600 transition font-semibold text-skBlue-600">ตรวจสอบสถานะ/พิมพ์บัตรสอบ</a>
+          <a href="#faq" class="hover:text-skPink-600 transition">ติดต่อสอบถาม</a>
+        </nav>
+
+        <!-- Action Buttons -->
+        <div class="hidden sm:flex items-center gap-2.5">
+          <button onclick="openAdminModal()" class="p-2.5 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition text-sm" title="สำหรับเจ้าหน้าที่ / Admin">
+            <i class="fa-solid fa-user-shield"></i>
+          </button>
+          <button onclick="openApplyAuthModal()" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white gradient-sk shadow-md shadow-skPink-500/20 hover:shadow-lg hover:scale-[1.02] active:scale-95 transition flex items-center gap-2">
+            <i class="fa-solid fa-pen-to-square"></i>
+            <span>สมัครเรียนออนไลน์</span>
+          </button>
+        </div>
+
+        <!-- Mobile Menu Button -->
+        <div class="flex items-center gap-2 lg:hidden">
+          <button onclick="openApplyAuthModal()" class="sm:hidden px-3 py-2 rounded-lg text-xs font-semibold text-white gradient-sk shadow-sm">
+            สมัครเรียน
+          </button>
+          <button id="mobileMenuBtn" onclick="toggleMobileMenu()" class="p-2.5 rounded-xl text-slate-600 hover:bg-slate-100 focus:outline-none">
+            <i class="fa-solid fa-bars text-xl"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Dropdown Menu -->
+    <div id="mobileMenu" class="hidden lg:hidden bg-white border-t border-slate-100 px-4 pt-2 pb-5 space-y-2 shadow-lg">
+      <a href="#home" onclick="toggleMobileMenu()" class="block py-2.5 px-3 rounded-xl text-slate-700 hover:bg-skPink-50 hover:text-skPink-600 font-medium">หน้าแรก</a>
+      <a href="#tracks" onclick="toggleMobileMenu()" class="block py-2.5 px-3 rounded-xl text-slate-700 hover:bg-skPink-50 hover:text-skPink-600 font-medium">แผนการเรียนที่เปิดรับ</a>
+      <a href="#timeline" onclick="toggleMobileMenu()" class="block py-2.5 px-3 rounded-xl text-slate-700 hover:bg-skPink-50 hover:text-skPink-600 font-medium">ปฏิทินกำหนดการ</a>
+      <a href="#howto" onclick="toggleMobileMenu()" class="block py-2.5 px-3 rounded-xl text-slate-700 hover:bg-skPink-50 hover:text-skPink-600 font-medium">ขั้นตอนการสมัคร</a>
+      <a href="#status-section" onclick="toggleMobileMenu()" class="block py-2.5 px-3 rounded-xl text-skBlue-600 bg-skBlue-50/70 font-semibold">ตรวจสอบสถานะ / พิมพ์บัตรสอบ</a>
+      <a href="#faq" onclick="toggleMobileMenu()" class="block py-2.5 px-3 rounded-xl text-slate-700 hover:bg-skPink-50 hover:text-skPink-600 font-medium">คำถามที่พบบ่อย & ติดต่อ</a>
+      <div class="pt-2 border-t border-slate-100 flex justify-between items-center">
+        <button onclick="toggleMobileMenu(); openAdminModal();" class="text-xs text-slate-500 flex items-center gap-1.5 py-2 px-3">
+          <i class="fa-solid fa-lock"></i> ระบบเจ้าหน้าที่ / Admin
+        </button>
+        <button onclick="toggleMobileMenu(); openApplyAuthModal();" class="px-4 py-2 rounded-xl text-sm font-semibold text-white gradient-sk">
+          สมัครเรียนออนไลน์ 2570
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================
+       MAIN PUBLIC CONTENT CONTAINER
+       ======================================================== -->
+  <main id="publicPortal">
+    
+    <!-- 2. HERO SECTION -->
+    <section id="home" class="relative overflow-hidden bg-white pt-8 pb-14 md:pt-14 md:pb-20 border-b border-slate-100">
+      <!-- Decorative Background Blobs -->
+      <div class="absolute top-0 right-0 -translate-y-12 translate-x-1/4 w-96 h-96 bg-skPink-100/50 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute bottom-0 left-0 translate-y-1/4 -translate-x-1/4 w-96 h-96 bg-skBlue-100/50 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          
+          <!-- Left Content -->
+          <div class="lg:col-span-7 text-center lg:text-left">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-skPink-50 border border-skPink-100 text-skPink-600 text-xs sm:text-sm font-semibold mb-5">
+              <span class="w-2 h-2 rounded-full bg-skPink-500 animate-ping"></span>
+              <span>เปิดรับสมัครนักเรียนใหม่ ประจำปีการศึกษา 2570</span>
+            </div>
+            
+            <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-slate-900 leading-tight mb-4">
+              ก้าวสู่รั้ว <span class="text-skPink-600">ชมพู</span>-<span class="text-skBlue-600">ฟ้า</span><br>
+              โรงเรียนสวนกุหลาบวิทยาลัย สระบุรี
+            </h1>
+            
+            <p class="text-slate-600 text-base sm:text-lg mb-7 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
+              เปิดรับสมัครนักเรียนระดับชั้น <strong>มัธยมศึกษาปีที่ 1</strong> และ <strong>มัธยมศึกษาปีที่ 4</strong> ประจำปีการศึกษา 2570 มุ่งมั่นพัฒนาผู้เรียนสู่ความเป็นเลิศทางวิชาการ ควบคู่คุณธรรม จริยธรรม และความเป็นผู้นำ
+            </p>
+
+            <!-- CTA Buttons -->
+            <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 mb-8">
+              <button onclick="openApplyAuthModal()" class="w-full sm:w-auto px-7 py-4 rounded-2xl text-base font-semibold text-white gradient-sk shadow-xl shadow-skPink-500/25 hover:opacity-95 transition flex items-center justify-center gap-2.5">
+                <i class="fa-solid fa-file-signature text-lg"></i>
+                <span>สมัครเรียนทันที (ออนไลน์)</span>
+              </button>
+              <a href="#tracks" class="w-full sm:w-auto px-6 py-4 rounded-2xl text-base font-semibold text-slate-700 bg-white border-2 border-slate-200 hover:border-skBlue-500 hover:text-skBlue-600 transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-book-open text-skBlue-500"></i>
+                <span>ระเบียบการ & แผนการเรียน</span>
+              </a>
+            </div>
+
+            <!-- Live Stats Pill -->
+            <div class="flex flex-wrap items-center justify-center lg:justify-start gap-4 text-xs sm:text-sm text-slate-500">
+              <div class="flex items-center gap-2 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200/70">
+                <i class="fa-solid fa-users text-skPink-500"></i>
+                <span>ยอดผู้สมัครสะสม: <strong id="statTotal" class="text-slate-800">กำลังโหลด...</strong> คน</span>
+              </div>
+              <div class="flex items-center gap-2 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200/70">
+                <i class="fa-solid fa-shield-halved text-skBlue-500"></i>
+                <span>ระบบรองรับผู้สมัครพร้อมกันอัตโนมัติ</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Content: Countdown Card & Quick Access -->
+          <div class="lg:col-span-5">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-200/60 border border-slate-100 relative overflow-hidden">
+              <div class="absolute top-0 left-0 right-0 h-2 gradient-sk"></div>
+              
+              <div class="text-center mb-6">
+                <span class="text-xs font-bold uppercase tracking-wider text-skBlue-600 bg-skBlue-50 px-3 py-1 rounded-full">นับถอยหลังวันปิดรับสมัคร</span>
+                <h2 class="text-lg sm:text-xl font-bold text-slate-800 mt-3">เหลือเวลาในการยื่นใบสมัครออนไลน์</h2>
+                <p id="closingDateText" class="text-xs text-slate-500 mt-1">ปิดรับสมัครวันที่ 15 มีนาคม 2570 เวลา 16.30 น.</p>
+              </div>
+
+              <!-- Countdown Timer Boxes -->
+              <div class="grid grid-cols-4 gap-2.5 sm:gap-3 mb-6">
+                <div class="bg-slate-50 rounded-2xl p-3 text-center border border-slate-100">
+                  <span id="cd-days" class="block text-2xl sm:text-3xl font-bold text-skPink-600">00</span>
+                  <span class="text-[11px] text-slate-500 font-medium">วัน</span>
+                </div>
+                <div class="bg-slate-50 rounded-2xl p-3 text-center border border-slate-100">
+                  <span id="cd-hours" class="block text-2xl sm:text-3xl font-bold text-skBlue-600">00</span>
+                  <span class="text-[11px] text-slate-500 font-medium">ชั่วโมง</span>
+                </div>
+                <div class="bg-slate-50 rounded-2xl p-3 text-center border border-slate-100">
+                  <span id="cd-mins" class="block text-2xl sm:text-3xl font-bold text-slate-800">00</span>
+                  <span class="text-[11px] text-slate-500 font-medium">นาที</span>
+                </div>
+                <div class="bg-slate-50 rounded-2xl p-3 text-center border border-slate-100">
+                  <span id="cd-secs" class="block text-2xl sm:text-3xl font-bold text-skPink-500">00</span>
+                  <span class="text-[11px] text-slate-500 font-medium">วินาที</span>
+                </div>
+              </div>
+
+              <!-- Notice Box สำหรับเงื่อนไขการสมัคร -->
+              <div class="bg-amber-50/90 border border-amber-200/80 rounded-2xl p-4 text-xs text-amber-900 space-y-1.5">
+                <div class="font-bold flex items-center gap-1.5 text-amber-800">
+                  <i class="fa-solid fa-circle-exclamation text-amber-600"></i>
+                  <span>เงื่อนไขการเข้าสู่ระบบกรอกใบสมัคร:</span>
+                </div>
+                <p>• <strong>ผู้ที่ซื้อใบสมัครกับโรงเรียนแล้ว:</strong> ใช้ <u>เลขใบสมัคร</u> และ <u>เลขบัตรประชาชน 13 หลัก</u> เข้าระบบกรอกข้อมูลได้ทันที</p>
+                <p>• <strong>ผู้ที่ยังไม่ได้ซื้อใบสมัคร:</strong> กรุณาติดต่อสมัครที่โรงเรียนเพื่อให้คุณครูกรอกข้อมูลให้ (ยืนยันด้วยรหัสผ่านครู)</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. ADMISSION TRACKS (ประเภทการรับสมัคร ม.1 และ ม.4) -->
+    <section id="tracks" class="py-14 md:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto mb-12">
+        <span class="text-xs font-bold tracking-wider uppercase text-skPink-600 bg-skPink-50 px-3 py-1 rounded-full">หลักสูตรและแผนการเรียน 2570</span>
+        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mt-3">ประเภทการรับสมัครและแผนการเรียน</h2>
+        <p class="text-sm sm:text-base text-slate-600 mt-2">เลือกดูรายละเอียดคุณสมบัติและแผนการเรียนที่เปิดรับในระดับชั้นมัธยมศึกษาปีที่ 1 และ 4</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        
+        <!-- Card ม.1 -->
+        <div class="bg-white rounded-3xl shadow-md hover:shadow-xl transition border border-slate-100 overflow-hidden flex flex-col">
+          <div class="bg-skPink-500 p-6 text-white flex justify-between items-center">
+            <div>
+              <span class="text-xs font-semibold bg-white/20 px-2.5 py-1 rounded-lg">สำหรับนักเรียนชั้น ป.6</span>
+              <h3 class="text-2xl font-bold mt-2">ระดับชั้นมัธยมศึกษาปีที่ 1</h3>
+            </div>
+            <div class="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center text-3xl">
+              <i class="fa-solid fa-graduation-cap"></i>
+            </div>
+          </div>
+          
+          <div class="p-6 sm:p-8 flex-1 flex flex-col justify-between space-y-6">
+            <div class="space-y-4">
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                <div class="flex justify-between items-center mb-1">
+                  <h4 class="font-bold text-slate-800">1. ประเภทห้องเรียนพิเศษ</h4>
+                  <span class="text-xs font-semibold text-skPink-600 bg-skPink-50 px-2.5 py-0.5 rounded-full">รับ 108 คน</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-600">• โครงการห้องเรียนพิเศษวิทยาศาสตร์ คณิตศาสตร์ เทคโนโลยี และสิ่งแวดล้อม (SMTE)</p>
+                <p class="text-xs sm:text-sm text-slate-600">• โครงการห้องเรียนพิเศษภาษาอังกฤษ (Mini English Program : MEP)</p>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                <div class="flex justify-between items-center mb-1">
+                  <h4 class="font-bold text-slate-800">2. ประเภทห้องเรียนปกติ</h4>
+                  <span class="text-xs font-semibold text-skBlue-600 bg-skBlue-50 px-2.5 py-0.5 rounded-full">รับ 360 คน</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-600">• ห้องเรียนปกติ (ในเขตพื้นที่บริการ / นอกเขตพื้นที่บริการ)</p>
+                <p class="text-xs sm:text-sm text-slate-600">• ประเภทความสามารถพิเศษ (ด้านดนตรี กีฬา ศิลปะ นาฏศิลป์)</p>
+              </div>
+
+              <div class="text-xs text-slate-500 space-y-1 pt-2">
+                <p><i class="fa-solid fa-check text-emerald-500 mr-1.5"></i> กำลังศึกษาอยู่ชั้น ป.6 หรือเทียบเท่า ปีการศึกษา 2569</p>
+                <p><i class="fa-solid fa-check text-emerald-500 mr-1.5"></i> เอกสารที่ใช้: ปพ.1 (หรือใบรับรองผลการเรียน), ทะเบียนบ้าน, รูปถ่าย 1.5 นิ้ว</p>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-100">
+              <button onclick="showSyllabusModal('ม.1')" class="flex-1 py-3 px-4 rounded-xl text-sm font-semibold text-skPink-600 bg-skPink-50 hover:bg-skPink-100 transition text-center">
+                <i class="fa-solid fa-file-pdf mr-1.5"></i> ดูระเบียบการ ม.1
+              </button>
+              <button onclick="openApplyAuthModal('ม.1')" class="flex-1 py-3 px-4 rounded-xl text-sm font-semibold text-white bg-skPink-500 hover:bg-skPink-600 shadow-md shadow-skPink-500/20 transition text-center">
+                สมัครเรียน ม.1 <i class="fa-solid fa-arrow-right ml-1"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card ม.4 -->
+        <div class="bg-white rounded-3xl shadow-md hover:shadow-xl transition border border-slate-100 overflow-hidden flex flex-col">
+          <div class="bg-skBlue-500 p-6 text-white flex justify-between items-center">
+            <div>
+              <span class="text-xs font-semibold bg-white/20 px-2.5 py-1 rounded-lg">สำหรับนักเรียนชั้น ม.3</span>
+              <h3 class="text-2xl font-bold mt-2">ระดับชั้นมัธยมศึกษาปีที่ 4</h3>
+            </div>
+            <div class="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center text-3xl">
+              <i class="fa-solid fa-atom"></i>
+            </div>
+          </div>
+          
+          <div class="p-6 sm:p-8 flex-1 flex flex-col justify-between space-y-6">
+            <div class="space-y-4">
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                <div class="flex justify-between items-center mb-1">
+                  <h4 class="font-bold text-slate-800">1. ประเภทห้องเรียนพิเศษ</h4>
+                  <span class="text-xs font-semibold text-skBlue-600 bg-skBlue-50 px-2.5 py-0.5 rounded-full">รับ 96 คน</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-600">• โครงการห้องเรียนพิเศษวิทยาศาสตร์ฯ (SMTE / พสวท. สมทบ)</p>
+                <p class="text-xs sm:text-sm text-slate-600">• โครงการห้องเรียนพิเศษภาษาอังกฤษ (MEP) และเตรียมวิศวกรรมศาสตร์</p>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                <div class="flex justify-between items-center mb-1">
+                  <h4 class="font-bold text-slate-800">2. ประเภทห้องเรียนปกติ (เลือกแผนการเรียน)</h4>
+                  <span class="text-xs font-semibold text-skPink-600 bg-skPink-50 px-2.5 py-0.5 rounded-full">รับ 320 คน</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5 text-xs sm:text-sm text-slate-600 mt-1">
+                  <span>• แผนฯ วิทย์ - คณิต</span>
+                  <span>• แผนฯ ศิลป์ - คำนวณ</span>
+                  <span>• แผนฯ ศิลป์ - ภาษาจีน/ญี่ปุ่น</span>
+                  <span>• แผนฯ ไทย - สังคม / ธุรกิจ</span>
+                </div>
+              </div>
+
+              <div class="text-xs text-slate-500 space-y-1 pt-2">
+                <p><i class="fa-solid fa-check text-emerald-500 mr-1.5"></i> กำลังศึกษาอยู่ชั้น ม.3 หรือเทียบเท่า ปีการศึกษา 2569</p>
+                <p><i class="fa-solid fa-check text-emerald-500 mr-1.5"></i> เอกสารที่ใช้: ปพ.1 (5 ภาคเรียน), ทะเบียนบ้าน, รูปถ่าย 1.5 นิ้ว</p>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-100">
+              <button onclick="showSyllabusModal('ม.4')" class="flex-1 py-3 px-4 rounded-xl text-sm font-semibold text-skBlue-600 bg-skBlue-50 hover:bg-skBlue-100 transition text-center">
+                <i class="fa-solid fa-file-pdf mr-1.5"></i> ดูระเบียบการ ม.4
+              </button>
+              <button onclick="openApplyAuthModal('ม.4')" class="flex-1 py-3 px-4 rounded-xl text-sm font-semibold text-white bg-skBlue-500 hover:bg-skBlue-600 shadow-md shadow-skBlue-500/20 transition text-center">
+                สมัครเรียน ม.4 <i class="fa-solid fa-arrow-right ml-1"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 4. TIMELINE (ปฏิทินและกำหนดการรับสมัคร) -->
+    <section id="timeline" class="py-14 bg-white border-y border-slate-100">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center max-w-3xl mx-auto mb-12">
+          <span class="text-xs font-bold tracking-wider uppercase text-skBlue-600 bg-skBlue-50 px-3 py-1 rounded-full">กำหนดการสำคัญ</span>
+          <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mt-3">ปฏิทินการรับสมัครนักเรียน ปีการศึกษา 2570</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <!-- Step 1 -->
+          <div class="relative p-6 rounded-3xl bg-slate-50 border border-slate-200/70 hover:border-skPink-300 transition">
+            <div class="w-12 h-12 rounded-2xl bg-skPink-500 text-white font-bold flex items-center justify-center text-lg mb-4 shadow-md shadow-skPink-500/20">1</div>
+            <span class="text-xs font-semibold text-skPink-600">1 - 15 มีนาคม 2570</span>
+            <h3 class="text-lg font-bold text-slate-800 mt-1 mb-2">วันรับสมัครออนไลน์</h3>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">ผู้สมัครกรอกข้อมูลและอัปโหลดเอกสารผ่านเว็บไซต์ตลอด 24 ชม. หรือติดต่อสมัครที่โรงเรียน</p>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="relative p-6 rounded-3xl bg-slate-50 border border-slate-200/70 hover:border-skBlue-300 transition">
+            <div class="w-12 h-12 rounded-2xl bg-skBlue-500 text-white font-bold flex items-center justify-center text-lg mb-4 shadow-md shadow-skBlue-500/20">2</div>
+            <span class="text-xs font-semibold text-skBlue-600">28 - 29 มีนาคม 2570</span>
+            <h3 class="text-lg font-bold text-slate-800 mt-1 mb-2">วันสอบคัดเลือก</h3>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">สอบคัดเลือก ณ สนามสอบโรงเรียนสวนกุหลาบวิทยาลัย สระบุรี (ม.1 วันที่ 28 / ม.4 วันที่ 29)</p>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="relative p-6 rounded-3xl bg-slate-50 border border-slate-200/70 hover:border-skPink-300 transition">
+            <div class="w-12 h-12 rounded-2xl bg-skPink-500 text-white font-bold flex items-center justify-center text-lg mb-4 shadow-md shadow-skPink-500/20">3</div>
+            <span class="text-xs font-semibold text-skPink-600">2 เมษายน 2570</span>
+            <h3 class="text-lg font-bold text-slate-800 mt-1 mb-2">วันประกาศผลสอบ</h3>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">ประกาศรายชื่อผู้ผ่านการคัดเลือกผ่านทางเว็บไซต์โรงเรียนและบอร์ดประชาสัมพันธ์</p>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="relative p-6 rounded-3xl bg-slate-50 border border-slate-200/70 hover:border-skBlue-300 transition">
+            <div class="w-12 h-12 rounded-2xl bg-skBlue-500 text-white font-bold flex items-center justify-center text-lg mb-4 shadow-md shadow-skBlue-500/20">4</div>
+            <span class="text-xs font-semibold text-skBlue-600">5 - 6 เมษายน 2570</span>
+            <h3 class="text-lg font-bold text-slate-800 mt-1 mb-2">รายงานตัวและมอบตัว</h3>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">ผู้ผ่านการคัดเลือกมารายงานตัวและมอบตัวพร้อมผู้ปกครองตามวันและเวลาที่กำหนด</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. HOW TO APPLY (ขั้นตอนการสมัคร 4 ขั้นตอน) -->
+    <section id="howto" class="py-14 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto mb-12">
+        <span class="text-xs font-bold tracking-wider uppercase text-skPink-600 bg-skPink-50 px-3 py-1 rounded-full">เข้าใจง่ายใน 4 ขั้นตอน</span>
+        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mt-3">ขั้นตอนการสมัครเรียนออนไลน์</h2>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="bg-white p-6 rounded-3xl shadow-xs border border-slate-100 text-center">
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-skPink-50 text-skPink-500 flex items-center justify-center text-2xl mb-4">
+            <i class="fa-solid fa-key"></i>
+          </div>
+          <h3 class="font-bold text-slate-800 mb-2">1. ยืนยันสิทธิ์ & กรอกข้อมูล</h3>
+          <p class="text-xs text-slate-500 leading-relaxed">ใช้เลขใบสมัคร+เลขบัตรประชาชน (หรือรหัสครูกรณีสมัครที่โรงเรียน) เพื่อกรอกข้อมูล 3 ขั้นตอน</p>
+        </div>
+
+        <div class="bg-white p-6 rounded-3xl shadow-xs border border-slate-100 text-center">
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-skBlue-50 text-skBlue-500 flex items-center justify-center text-2xl mb-4">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+          </div>
+          <h3 class="font-bold text-slate-800 mb-2">2. อัปโหลดหลักฐาน</h3>
+          <p class="text-xs text-slate-500 leading-relaxed">แนบไฟล์รูปถ่ายชุดนักเรียน, ใบ ปพ.1 และสำเนาทะเบียนบ้าน ระบบจัดเก็บลงคลาวด์อย่างปลอดภัย</p>
+        </div>
+
+        <div class="bg-white p-6 rounded-3xl shadow-xs border border-slate-100 text-center">
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center text-2xl mb-4">
+            <i class="fa-solid fa-user-check"></i>
+          </div>
+          <h3 class="font-bold text-slate-800 mb-2">3. รอเจ้าหน้าที่ตรวจสอบ</h3>
+          <p class="text-xs text-slate-500 leading-relaxed">เจ้าหน้าที่ฝ่ายวิชาการตรวจสอบความถูกต้องของเอกสารภายใน 24 ชั่วโมง</p>
+        </div>
+
+        <div class="bg-white p-6 rounded-3xl shadow-xs border border-slate-100 text-center">
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-50 text-emerald-500 flex items-center justify-center text-2xl mb-4">
+            <i class="fa-solid fa-print"></i>
+          </div>
+          <h3 class="font-bold text-slate-800 mb-2">4. พิมพ์บัตรประจำตัวผู้สอบ</h3>
+          <p class="text-xs text-slate-500 leading-relaxed">เมื่อสถานะเปลี่ยนเป็น "เอกสารครบถ้วน" สามารถสั่งพิมพ์บัตรเข้าห้องสอบได้ทันที</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. CHECK STATUS & PRINT EXAM CARD (ส่วนตรวจสอบสถานะการสมัคร & พิมพ์บัตรสอบ) -->
+    <section id="status-section" class="py-14 gradient-sk-soft border-y border-slate-200/60">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-10">
+          <div class="text-center mb-8">
+            <div class="w-14 h-14 mx-auto rounded-2xl gradient-sk text-white flex items-center justify-center text-2xl mb-3 shadow-md">
+              <i class="fa-solid fa-magnifying-glass"></i>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">ตรวจสอบสถานะการสมัคร & พิมพ์บัตรสอบ</h2>
+            <p class="text-sm text-slate-500 mt-1">กรอกเลขประจำตัวประชาชน 13 หลักของผู้สมัคร เพื่อตรวจสอบผลการตรวจเอกสารและพิมพ์บัตรประจำตัวผู้สอบ</p>
+          </div>
+
+          <form onsubmit="handleCheckStatus(event)" class="max-w-lg mx-auto flex flex-col sm:flex-row gap-3">
+            <input type="text" id="statusNationalId" maxlength="13" pattern="[0-9]{13}" required
+              placeholder="กรอกเลขประจำตัวประชาชน 13 หลัก"
+              class="flex-1 px-4 py-3.5 rounded-2xl border border-slate-300 focus:border-skBlue-500 focus:ring-2 focus:ring-skBlue-500/20 outline-none text-center sm:text-left text-base font-medium tracking-wider">
+            <button type="submit" class="px-6 py-3.5 rounded-2xl font-semibold text-white bg-skBlue-600 hover:bg-skBlue-700 shadow-md transition flex items-center justify-center gap-2 shrink-0">
+              <i class="fa-solid fa-search"></i>
+              <span>ตรวจสอบสถานะ</span>
+            </button>
+          </form>
+
+          <!-- ผลลัพธ์การตรวจสอบสถานะ -->
+          <div id="statusResultContainer" class="hidden mt-8 pt-8 border-t border-slate-100">
+            <!-- แถบสถานะ -->
+            <div id="statusBanner" class="p-5 rounded-2xl border mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <span class="text-xs font-semibold uppercase tracking-wider opacity-80">สถานะใบสมัครปัจจุบัน</span>
+                <h3 id="resStatusText" class="text-xl font-bold mt-0.5">รอตรวจสอบ</h3>
+                <p id="resAdminNote" class="text-xs mt-1 font-medium"></p>
+              </div>
+              <div id="resActionBtns" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- บัตรประจำตัวผู้สอบ (แสดงเฉพาะเมื่อเอกสารครบถ้วน หรือแสดงตัวอย่างข้อมูล) -->
+            <div id="examCardWrapper" class="hidden">
+              <div class="flex justify-between items-center mb-3 no-print">
+                <h4 class="font-bold text-slate-800 flex items-center gap-2">
+                  <i class="fa-solid fa-id-card text-skPink-500"></i> บัตรประจำตัวผู้เข้าสอบคัดเลือก
+                </h4>
+                <button onclick="window.print()" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm flex items-center gap-2 transition">
+                  <i class="fa-solid fa-print"></i> สั่งพิมพ์บัตรสอบ (PDF / เครื่องพิมพ์)
+                </button>
+              </div>
+
+              <!-- พื้นที่สำหรับสั่งพิมพ์ -->
+              <div id="printableExamCard" class="bg-white border-2 border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm">
+                <div class="flex items-center justify-between border-b-2 border-slate-800 pb-4 mb-5">
+                  <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-full border-2 border-skPink-600 flex items-center justify-center font-bold text-skPink-600 text-xs">ส.ก.ส.</div>
+                    <div>
+                      <h5 class="font-bold text-base sm:text-lg text-slate-900">บัตรประจำตัวผู้เข้าสอบคัดเลือก ประจำปีการศึกษา 2570</h5>
+                      <p class="text-xs sm:text-sm text-slate-700">โรงเรียนสวนกุหลาบวิทยาลัย สระบุรี สำนักงานเขตพื้นที่การศึกษามัธยมศึกษาสระบุรี</p>
+                    </div>
+                  </div>
+                  <div class="text-right">
+                    <span class="block text-xs text-slate-500">เลขที่นั่งสอบ</span>
+                    <span id="cardSeatNo" class="text-xl sm:text-2xl font-bold text-skPink-600">1001</span>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
+                  <div class="sm:col-span-9 space-y-2.5 text-sm">
+                    <div class="grid grid-cols-3 border-b border-slate-100 pb-1.5">
+                      <span class="text-slate-500">เลขที่ใบสมัคร:</span>
+                      <span id="cardAppId" class="col-span-2 font-bold text-slate-900">-</span>
+                    </div>
+                    <div class="grid grid-cols-3 border-b border-slate-100 pb-1.5">
+                      <span class="text-slate-500">ชื่อ - นามสกุล:</span>
+                      <span id="cardFullName" class="col-span-2 font-bold text-slate-900">-</span>
+                    </div>
+                    <div class="grid grid-cols-3 border-b border-slate-100 pb-1.5">
+                      <span class="text-slate-500">เลขบัตรประชาชน:</span>
+                      <span id="cardNid" class="col-span-2 font-medium text-slate-800">-</span>
+                    </div>
+                    <div class="grid grid-cols-3 border-b border-slate-100 pb-1.5">
+                      <span class="text-slate-500">ระดับชั้น / ประเภท:</span>
+                      <span id="cardGradeTrack" class="col-span-2 font-semibold text-skBlue-700">-</span>
+                    </div>
+                    <div class="grid grid-cols-3 border-b border-slate-100 pb-1.5">
+                      <span class="text-slate-500">แผนการเรียน:</span>
+                      <span id="cardPlan" class="col-span-2 font-medium text-slate-800">-</span>
+                    </div>
+                    <div class="grid grid-cols-3">
+                      <span class="text-slate-500">สถานที่สอบ / ห้องสอบ:</span>
+                      <span id="cardRoom" class="col-span-2 font-bold text-emerald-700">-</span>
+                    </div>
+                  </div>
+
+                  <div class="sm:col-span-3 flex flex-col items-center justify-center">
+                    <div class="w-28 h-36 border-2 border-dashed border-slate-400 rounded-xl flex flex-col items-center justify-center bg-slate-50 overflow-hidden">
+                      <img id="cardPhotoImg" src="" alt="รูปถ่ายผู้สมัคร" class="w-full h-full object-cover hidden">
+                      <div id="cardPhotoPlaceholder" class="text-center p-2 text-xs text-slate-400">
+                        <i class="fa-solid fa-user text-2xl mb-1 block"></i>
+                        <span>รูปถ่าย 1.5 นิ้ว</span>
+                      </div>
+                    </div>
+                    <span class="text-[10px] text-slate-500 mt-1.5">อนุมัติโดยฝ่ายวิชาการ</span>
+                  </div>
+                </div>
+
+                <div class="mt-6 pt-4 border-t border-slate-200 text-xs text-slate-600 flex flex-col sm:flex-row justify-between gap-2">
+                  <span>* ให้นำบัตรประจำตัวผู้สอบฉบับนี้ พร้อมบัตรประจำตัวประชาชนตัวจริง มาแสดงในวันสอบ</span>
+                  <span class="font-semibold text-slate-800">สถานะ: ยืนยันสิทธิ์เข้าสอบแล้ว</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. FAQ & FOOTER -->
+    <section id="faq" class="py-14 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center mb-10">
+        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">คำถามที่พบบ่อย (FAQ)</h2>
+        <p class="text-sm text-slate-500 mt-1">ข้อสงสัยเกี่ยวกับการรับสมัครนักเรียนใหม่ ปีการศึกษา 2570</p>
+      </div>
+
+      <div class="space-y-3">
+        <details class="group bg-white rounded-2xl border border-slate-200/80 p-5 cursor-pointer">
+          <summary class="font-semibold text-slate-800 flex justify-between items-center list-none">
+            <span>1. หากยังไม่ได้ซื้อใบสมัครกับทางโรงเรียน สามารถสมัครออนไลน์เองได้หรือไม่?</span>
+            <i class="fa-solid fa-chevron-down text-slate-400 group-open:rotate-180 transition"></i>
+          </summary>
+          <p class="text-sm text-slate-600 mt-3 pt-3 border-t border-slate-100 leading-relaxed">
+            สำหรับผู้ที่ซื้อใบสมัครกับทางโรงเรียนแล้ว จะได้รับ <strong>เลขใบสมัคร</strong> เพื่อใช้คู่กับ <strong>เลขบัตรประชาชน 13 หลัก</strong> ในการเข้ากรอกข้อมูลออนไลน์ด้วยตนเอง ส่วนผู้ที่ยังไม่ได้ซื้อใบสมัคร กรุณาเดินทางมาสมัครที่จุดรับสมัครของโรงเรียน เพื่อให้คุณครูกรอกข้อมูลเข้าระบบและยืนยันด้วยรหัสผ่านของครูครับ
+          </p>
+        </details>
+
+        <details class="group bg-white rounded-2xl border border-slate-200/80 p-5 cursor-pointer">
+          <summary class="font-semibold text-slate-800 flex justify-between items-center list-none">
+            <span>2. อัปโหลดเอกสารแล้ว เมื่อไหร่จึงจะสามารถพิมพ์บัตรประจำตัวผู้สอบได้?</span>
+            <i class="fa-solid fa-chevron-down text-slate-400 group-open:rotate-180 transition"></i>
+          </summary>
+          <p class="text-sm text-slate-600 mt-3 pt-3 border-t border-slate-100 leading-relaxed">
+            หลังจากส่งใบสมัครเรียบร้อยแล้ว เจ้าหน้าที่ฝ่ายวิชาการจะตรวจสอบความถูกต้องของไฟล์เอกสาร ปพ.1 ทะเบียนบ้าน และรูปถ่าย ภายใน 24 ชั่วโมง เมื่อเจ้าหน้าที่เปลี่ยนสถานะเป็น <strong>"เอกสารครบถ้วน"</strong> ปุ่มพิมพ์บัตรประจำตัวผู้สอบจะปรากฏขึ้นในหน้าตรวจสอบสถานะทันที
+          </p>
+        </details>
+
+        <details class="group bg-white rounded-2xl border border-slate-200/80 p-5 cursor-pointer">
+          <summary class="font-semibold text-slate-800 flex justify-between items-center list-none">
+            <span>3. กรณีส่งเอกสารผิดพลาด หรือภาพไม่ชัดเจน ต้องแก้ไขอย่างไร?</span>
+            <i class="fa-solid fa-chevron-down text-slate-400 group-open:rotate-180 transition"></i>
+          </summary>
+          <p class="text-sm text-slate-600 mt-3 pt-3 border-t border-slate-100 leading-relaxed">
+            หากเจ้าหน้าที่ตรวจสอบพบว่าเอกสารไม่สมบูรณ์ สถานะจะแจ้งว่า <strong>"แก้ไขเอกสาร"</strong> พร้อมระบุหมายเหตุ ผู้สมัครสามารถเข้าสู่ระบบด้วยเลขใบสมัครและเลขบัตรประชาชนเดิม เพื่ออัปโหลดไฟล์ใหม่และกดยืนยันอีกครั้งได้ทันที
+          </p>
+        </details>
+      </div>
+    </section>
+
+    <footer class="bg-slate-900 text-slate-300 pt-12 pb-8">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-slate-800">
+          <div>
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-10 h-10 rounded-xl gradient-sk flex items-center justify-center text-white font-bold">ส.ก.ส.</div>
+              <div>
+                <h3 class="font-bold text-white text-base">โรงเรียนสวนกุหลาบวิทยาลัย สระบุรี</h3>
+                <p class="text-xs text-slate-400">กลุ่มบริหารงานวิชาการ งานรับนักเรียน</p>
+              </div>
+            </div>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              เลขที่ 222 หมู่ 7 ตำบลปากข้าวสาร อำเภอเมืองสระบุรี จังหวัดสระบุรี 18000
+            </p>
+          </div>
+
+          <div>
+            <h4 class="font-semibold text-white mb-3 text-sm">ช่องทางติดต่อสอบถาม</h4>
+            <ul class="space-y-2 text-xs text-slate-400">
+              <li><i class="fa-solid fa-phone text-skPink-500 mr-2"></i> โทรศัพท์: 036-314-999 (ในวันและเวลาราชการ)</li>
+              <li><i class="fa-brands fa-facebook text-skBlue-500 mr-2"></i> Facebook: งานรับนักเรียน โรงเรียนสวนกุหลาบวิทยาลัย สระบุรี</li>
+              <li><i class="fa-solid fa-envelope text-skPink-500 mr-2"></i> อีเมล: admission@sks.ac.th</li>
+            </ul>
+          </div>
+
+          <div>
+            <h4 class="font-semibold text-white mb-3 text-sm">เมนูลัดสำหรับผู้สมัคร</h4>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openApplyAuthModal()" class="px-3.5 py-2 rounded-xl bg-skPink-600 text-white text-xs font-medium hover:bg-skPink-500 transition">กรอกใบสมัครออนไลน์</button>
+              <a href="#status-section" class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-medium hover:bg-slate-700 transition">ตรวจสอบสถานะ</a>
+              <button onclick="openAdminModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-400 text-xs font-medium hover:text-white transition">ระบบ Admin</button>
+            </div>
+          </div>
+        </div>
+        <div class="pt-6 text-center text-xs text-slate-500">
+          © 2570 โรงเรียนสวนกุหลาบวิทยาลัย สระบุรี | พัฒนาระบบรับสมัครนักเรียนออนไลน์เชื่อมต่อ Google Workspace
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- ========================================================
+       MODAL 1: ยืนยันสิทธิ์ก่อนเข้ากรอกใบสมัคร (PRE-BOUGHT vs SCHOOL WALK-IN)
+       ======================================================== -->
+  <div id="applyAuthModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden my-8 border border-slate-100">
+      <div class="gradient-sk p-6 text-white flex justify-between items-center">
+        <div>
+          <h3 class="text-xl font-bold">เข้าสู่ระบบสมัครเรียนออนไลน์</h3>
+          <p class="text-xs text-white/85 mt-0.5">กรุณาเลือกประเภทการยืนยันสิทธิ์ของผู้สมัคร</p>
+        </div>
+        <button onclick="closeApplyAuthModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-6">
+        <!-- Tab Switcher -->
+        <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-100 rounded-2xl mb-6">
+          <button id="tabPreBought" onclick="switchAuthTab('PRE_BOUGHT')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-white text-skPink-600 shadow-xs transition">
+            <i class="fa-solid fa-ticket mr-1"></i> ซื้อใบสมัครแล้ว
+          </button>
+          <button id="tabWalkIn" onclick="switchAuthTab('SCHOOL_WALKIN')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+            <i class="fa-solid fa-school mr-1"></i> สมัครที่โรงเรียน (รหัสครู)
+          </button>
+        </div>
+
+        <!-- Form 1: กรณีซื้อใบสมัครกับโรงเรียนแล้ว -->
+        <form id="formAuthPreBought" onsubmit="handleAuthPreBought(event)" class="space-y-4">
+          <div class="bg-skPink-50/70 border border-skPink-100 rounded-xl p-3 text-xs text-skPink-800">
+            <strong>สำหรับผู้ซื้อใบสมัครกับโรงเรียน:</strong> กรอกเลขใบสมัครที่ได้รับ (เช่น SK2570-0001) และเลขบัตรประชาชน 13 หลัก
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">เลขใบสมัคร (Username) *</label>
+            <input type="text" id="authAppId" required placeholder="เช่น SK2570-0001"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-skPink-500 outline-none uppercase font-medium">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">เลขประจำตัวประชาชน 13 หลัก (Password) *</label>
+            <input type="password" id="authNidPre" maxlength="13" pattern="[0-9]{13}" required placeholder="กรอกเลขบัตรประชาชน 13 หลัก"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-skPink-500 outline-none font-medium">
+          </div>
+          <button type="submit" class="w-full py-3.5 rounded-xl font-semibold text-white bg-skPink-600 hover:bg-skPink-700 shadow-md transition">
+            เข้าสู่ระบบกรอกใบสมัคร <i class="fa-solid fa-arrow-right ml-1"></i>
+          </button>
+        </form>
+
+        <!-- Form 2: กรณีไม่ได้ซื้อใบสมัคร (ครูกรอกให้ที่โรงเรียน) -->
+        <form id="formAuthWalkIn" onsubmit="handleAuthWalkIn(event)" class="hidden space-y-4">
+          <div class="bg-skBlue-50/70 border border-skBlue-100 rounded-xl p-3 text-xs text-skBlue-800">
+            <strong>สำหรับจุดรับสมัครที่โรงเรียน:</strong> กรณีนักเรียนไม่ได้ซื้อใบสมัครล่วงหน้า ต้องให้คุณครูผู้รับสมัครกรอกรหัสผ่านของครูเพื่อยืนยันการเปิดสิทธิ์
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">เลขประจำตัวประชาชนนักเรียน 13 หลัก *</label>
+            <input type="text" id="authNidWalkIn" maxlength="13" pattern="[0-9]{13}" required placeholder="กรอกเลขบัตรประชาชนนักเรียน 13 หลัก"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-skBlue-500 outline-none font-medium">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสยืนยันของครูผู้รับสมัคร (Teacher Code) *</label>
+            <input type="password" id="authTeacherCode" required placeholder="กรอกรหัสผ่านของครู (เช่น TEACHER2570)"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-skBlue-500 outline-none font-medium">
+          </div>
+          <button type="submit" class="w-full py-3.5 rounded-xl font-semibold text-white bg-skBlue-600 hover:bg-skBlue-700 shadow-md transition">
+            ยืนยันรหัสครูและเริ่มกรอกข้อมูล <i class="fa-solid fa-user-check ml-1"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       MODAL 2: ฟอร์มรับสมัครออนไลน์ 3 ขั้นตอน (3-STEP WIZARD)
+       ======================================================== -->
+  <div id="applicationWizardModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-3xl w-full overflow-hidden my-4 sm:my-8 border border-slate-100">
+      
+      <!-- Header -->
+      <div class="gradient-sk p-5 sm:p-6 text-white flex justify-between items-center">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="wizBadgeType" class="text-[11px] bg-white/20 px-2.5 py-0.5 rounded-full font-semibold">ซื้อใบสมัครแล้ว</span>
+            <span class="text-xs font-mono bg-black/20 px-2.5 py-0.5 rounded-full">เลขใบสมัคร: <strong id="wizDisplayAppId">-</strong></span>
+          </div>
+          <h3 class="text-lg sm:text-xl font-bold mt-1">แบบฟอร์มรับสมัครนักเรียนออนไลน์ ปีการศึกษา 2570</h3>
+        </div>
+        <button onclick="closeWizardModal()" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Stepper Progress Bar -->
+      <div class="bg-slate-50 px-6 py-4 border-b border-slate-200/80">
+        <div class="flex items-center justify-between max-w-xl mx-auto">
+          <div class="flex items-center gap-2">
+            <span id="stepCircle1" class="w-8 h-8 rounded-full bg-skPink-600 text-white font-bold text-sm flex items-center justify-center">1</span>
+            <span id="stepLabel1" class="text-xs sm:text-sm font-bold text-skPink-600">ข้อมูลนักเรียน</span>
+          </div>
+          <div class="flex-1 h-1 mx-2 bg-slate-200 rounded-full overflow-hidden">
+            <div id="stepBar1" class="h-full bg-skPink-500 w-0 transition-all duration-300"></div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="stepCircle2" class="w-8 h-8 rounded-full bg-slate-200 text-slate-600 font-bold text-sm flex items-center justify-center">2</span>
+            <span id="stepLabel2" class="text-xs sm:text-sm font-medium text-slate-500">ผู้ปกครอง & ที่อยู่</span>
+          </div>
+          <div class="flex-1 h-1 mx-2 bg-slate-200 rounded-full overflow-hidden">
+            <div id="stepBar2" class="h-full bg-skBlue-500 w-0 transition-all duration-300"></div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="stepCircle3" class="w-8 h-8 rounded-full bg-slate-200 text-slate-600 font-bold text-sm flex items-center justify-center">3</span>
+            <span id="stepLabel3" class="text-xs sm:text-sm font-medium text-slate-500">แผนการเรียน & เอกสาร</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Form Content -->
+      <form id="fullApplicationForm" onsubmit="handleFinalSubmit(event)" class="p-5 sm:p-8 max-h-[75vh] overflow-y-auto">
+        
+        <!-- STEP 1: ข้อมูลนักเรียน -->
+        <div id="wizStep1" class="space-y-4">
+          <h4 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-2">ส่วนที่ 1: ข้อมูลส่วนตัวและประวัติการศึกษาของนักเรียน</h4>
+          
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">เลขประจำตัวประชาชน *</label>
+              <input type="text" id="f_nationalId" readonly class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 font-mono text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">คำนำหน้าชื่อ *</label>
+              <select id="f_prefix" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skPink-500 outline-none text-sm">
+                <option value="เด็กชาย">เด็กชาย</option>
+                <option value="เด็กหญิง">เด็กหญิง</option>
+                <option value="นาย">นาย</option>
+                <option value="นางสาว">นางสาว</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">วัน/เดือน/ปีเกิด (พ.ศ.) *</label>
+              <input type="text" id="f_birthDate" required placeholder="เช่น 15/05/2557" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skPink-500 outline-none text-sm">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อจริง (ไม่ต้องใส่คำนำหน้า) *</label>
+              <input type="text" id="f_firstName" required placeholder="กรอกชื่อจริง" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skPink-500 outline-none text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">นามสกุล *</label>
+              <input type="text" id="f_lastName" required placeholder="กรอกนามสกุล" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skPink-500 outline-none text-sm">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">โรงเรียนเดิมที่กำลังศึกษาอยู่ *</label>
+              <input type="text" id="f_oldSchool" required placeholder="ระบุชื่อโรงเรียนเดิม และจังหวัด" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skPink-500 outline-none text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">เกรดเฉลี่ยสะสม (GPAX) *</label>
+              <input type="number" step="0.01" min="0" max="4" id="f_gpax" required placeholder="เช่น 3.75" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skPink-500 outline-none text-sm">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">เบอร์โทรศัพท์นักเรียนที่ติดต่อได้ *</label>
+            <input type="tel" id="f_phone" required placeholder="เช่น 0812345678" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skPink-500 outline-none text-sm">
+          </div>
+
+          <div class="pt-4 flex justify-end">
+            <button type="button" onclick="goWizardStep(2)" class="px-6 py-3 rounded-xl font-semibold text-white bg-skPink-600 hover:bg-skPink-700 transition text-sm">
+              ถัดไป: ข้อมูลผู้ปกครอง <i class="fa-solid fa-arrow-right ml-1"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 2: ข้อมูลผู้ปกครองและที่อยู่ -->
+        <div id="wizStep2" class="hidden space-y-4">
+          <h4 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-2">ส่วนที่ 2: ข้อมูลผู้ปกครองและที่อยู่ปัจจุบัน</h4>
+          
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อ - นามสกุล ผู้ปกครอง *</label>
+              <input type="text" id="f_parentName" required placeholder="ระบุคำนำหน้า ชื่อ และนามสกุลผู้ปกครอง" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skBlue-500 outline-none text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ความสัมพันธ์ *</label>
+              <select id="f_parentRelation" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skBlue-500 outline-none text-sm">
+                <option value="บิดา">บิดา</option>
+                <option value="มารดา">มารดา</option>
+                <option value="ปู่/ย่า/ตา/ยาย">ปู่/ย่า/ตา/ยาย</option>
+                <option value="ญาติ/ผู้ดูแล">ญาติ/ผู้ดูแล</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">เบอร์โทรศัพท์ผู้ปกครอง (สำคัญมาก) *</label>
+            <input type="tel" id="f_parentPhone" required placeholder="ระบุเบอร์โทรศัพท์ผู้ปกครอง 10 หลัก" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skBlue-500 outline-none text-sm">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ที่อยู่ปัจจุบันตามทะเบียนบ้าน / ที่ติดต่อได้ *</label>
+            <textarea id="f_address" rows="3" required placeholder="บ้านเลขที่ หมู่ ซอย ถนน ตำบล อำเภอ จังหวัด รหัสไปรษณีย์" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skBlue-500 outline-none text-sm"></textarea>
+          </div>
+
+          <div class="pt-4 flex justify-between">
+            <button type="button" onclick="goWizardStep(1)" class="px-5 py-3 rounded-xl font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition text-sm">
+              <i class="fa-solid fa-arrow-left mr-1"></i> ย้อนกลับ
+            </button>
+            <button type="button" onclick="goWizardStep(3)" class="px-6 py-3 rounded-xl font-semibold text-white bg-skBlue-600 hover:bg-skBlue-700 transition text-sm">
+              ถัดไป: เลือกแผนการเรียน & แนบเอกสาร <i class="fa-solid fa-arrow-right ml-1"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 3: เลือกแผนการเรียนและอัปโหลดไฟล์ -->
+        <div id="wizStep3" class="hidden space-y-5">
+          <h4 class="text-base font-bold text-slate-800 border-b border-slate-100 pb-2">ส่วนที่ 3: เลือกระดับชั้น แผนการเรียน และอัปโหลดเอกสาร</h4>
+          
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ระดับชั้นที่สมัคร *</label>
+              <select id="f_gradeLevel" onchange="updatePlanOptions()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skPink-500 outline-none text-sm font-semibold">
+                <option value="ม.1">มัธยมศึกษาปีที่ 1 (ม.1)</option>
+                <option value="ม.4">มัธยมศึกษาปีที่ 4 (ม.4)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ประเภทการรับสมัคร *</label>
+              <select id="f_track" onchange="updatePlanOptions()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skPink-500 outline-none text-sm">
+                <option value="ห้องเรียนพิเศษ">ประเภทห้องเรียนพิเศษ</option>
+                <option value="ห้องเรียนปกติ">ประเภทห้องเรียนปกติ</option>
+                <option value="ความสามารถพิเศษ">ประเภทความสามารถพิเศษ</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">แผนการเรียน / โครงการ (อันดับ 1) *</label>
+              <select id="f_plan1" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skBlue-500 outline-none text-sm"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">แผนการเรียนสำรอง (อันดับ 2)</label>
+              <select id="f_plan2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-skBlue-500 outline-none text-sm"></select>
+            </div>
+          </div>
+
+          <!-- อัปโหลดเอกสารลง Google Drive -->
+          <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-folder-open text-skBlue-500 mr-1.5"></i> อัปโหลดเอกสารประกอบการสมัคร (ไฟล์ภาพ JPG/PNG หรือ PDF)</span>
+              <span class="text-[11px] text-slate-500">ขนาดไม่เกิน 5MB/ไฟล์</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="bg-white p-3 rounded-xl border border-slate-200">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">1. รูปถ่ายนักเรียน (ชุดนักเรียน) *</label>
+                <input type="file" id="file_photo" accept="image/*" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-skPink-50 file:text-skPink-600 hover:file:bg-skPink-100">
+                <span id="prev_photo" class="text-[11px] text-emerald-600 hidden mt-1 block"><i class="fa-solid fa-check"></i> มีไฟล์เดิมในระบบแล้ว</span>
+              </div>
+
+              <div class="bg-white p-3 rounded-xl border border-slate-200">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">2. ใบรับรองผลการเรียน (ปพ.1) *</label>
+                <input type="file" id="file_doc1" accept="image/*,application/pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-skBlue-50 file:text-skBlue-600 hover:file:bg-skBlue-100">
+                <span id="prev_doc1" class="text-[11px] text-emerald-600 hidden mt-1 block"><i class="fa-solid fa-check"></i> มีไฟล์เดิมในระบบแล้ว</span>
+              </div>
+
+              <div class="bg-white p-3 rounded-xl border border-slate-200">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">3. สำเนาทะเบียนบ้าน *</label>
+                <input type="file" id="file_doc2" accept="image/*,application/pdf" class="text-xs w-full file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200">
+                <span id="prev_doc2" class="text-[11px] text-emerald-600 hidden mt-1 block"><i class="fa-solid fa-check"></i> มีไฟล์เดิมในระบบแล้ว</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Summary Box Before Confirm -->
+          <div class="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 text-xs text-emerald-900">
+            <label class="flex items-start gap-2.5 cursor-pointer">
+              <input type="checkbox" id="f_confirmCheck" required class="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500">
+              <span>ข้าพเจ้าขอรับรองว่าข้อมูลและเอกสารทั้งหมดที่กรอกข้างต้นเป็นความจริงทุกประการ หากตรวจสอบพบภายหลังว่าเป็นเท็จ ข้าพเจ้ายินยอมให้โรงเรียนตัดสิทธิ์การสมัครทันที</span>
+            </label>
+          </div>
+
+          <div class="pt-2 flex justify-between items-center">
+            <button type="button" onclick="goWizardStep(2)" class="px-5 py-3 rounded-xl font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition text-sm">
+              <i class="fa-solid fa-arrow-left mr-1"></i> ย้อนกลับ
+            </button>
+            <button type="submit" class="px-7 py-3.5 rounded-xl font-bold text-white gradient-sk shadow-lg hover:opacity-95 transition text-sm flex items-center gap-2">
+              <i class="fa-solid fa-paper-plane"></i> ยืนยันส่งใบสมัครออนไลน์
+            </button>
+          </div>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       MODAL 3: ADMIN LOGIN & FULL DASHBOARD MANAGEMENT
+       ======================================================== -->
+  <div id="adminModal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-xs overflow-y-auto">
+    
+    <!-- Admin Login Box -->
+    <div id="adminLoginBox" class="min-h-screen flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-8 border border-slate-100">
+        <div class="flex justify-between items-center mb-6">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-lg">
+              <i class="fa-solid fa-user-shield"></i>
+            </div>
+            <div>
+              <h3 class="text-lg font-bold text-slate-800">ระบบบริหารจัดการ (Admin)</h3>
+              <p class="text-xs text-slate-500">สำหรับเจ้าหน้าที่ฝ่ายวิชาการ ส.ก.ส.</p>
+            </div>
+          </div>
+          <button onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+
+        <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อผู้ใช้งาน (Username)</label>
+            <input type="text" id="admUser" required placeholder="admin" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-slate-800 outline-none text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่าน (Password)</label>
+            <input type="password" id="admPass" required placeholder="••••••••" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-slate-800 outline-none text-sm">
+          </div>
+          <button type="submit" class="w-full py-3.5 rounded-xl font-semibold text-white bg-slate-900 hover:bg-slate-800 transition text-sm">
+            เข้าสู่ระบบหลังบ้าน
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Admin Dashboard Workspace -->
+    <div id="adminDashboardBox" class="hidden min-h-screen bg-slate-100">
+      <!-- Top Admin Bar -->
+      <div class="bg-slate-900 text-white px-4 sm:px-8 py-4 sticky top-0 z-30 shadow-md flex flex-wrap justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded-lg bg-skPink-600 text-xs font-bold">ADMIN 2570</span>
+          <h2 class="font-bold text-base sm:text-lg">ระบบบริหารจัดการรับสมัครนักเรียน ส.ก.ส.</h2>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- ปุ่มสร้างฐานข้อมูลอัตโนมัติตามโจทย์ -->
+          <button onclick="triggerAutoSetupDB()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-database"></i> สร้างฐานข้อมูลอัตโนมัติ (Google Sheets)
+          </button>
+          <button onclick="loadAdminData()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-rotate"></i> รีเฟรชข้อมูล
+          </button>
+          <button onclick="closeAdminModal()" class="px-3.5 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-medium transition">
+            ออกจากหลังบ้าน
+          </button>
+        </div>
+      </div>
+
+      <div class="max-w-7xl mx-auto px-4 sm:px-8 py-6 space-y-6">
+        
+        <!-- KPI Summary Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200/70">
+            <span class="text-xs font-medium text-slate-500">ผู้สมัครทั้งหมด</span>
+            <div class="flex items-end justify-between mt-2">
+              <h3 id="admStatTotal" class="text-3xl font-bold text-slate-800">0</h3>
+              <span class="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-users"></i></span>
+            </div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200/70">
+            <span class="text-xs font-medium text-slate-500">ระดับชั้น ม.1 / ม.4</span>
+            <div class="flex items-end justify-between mt-2">
+              <h3 class="text-2xl font-bold text-skPink-600"><span id="admStatM1">0</span> <span class="text-slate-300">/</span> <span id="admStatM4" class="text-skBlue-600">0</span></h3>
+              <span class="w-10 h-10 rounded-xl bg-skPink-50 text-skPink-600 flex items-center justify-center"><i class="fa-solid fa-layer-group"></i></span>
+            </div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200/70">
+            <span class="text-xs font-medium text-slate-500">เอกสารครบถ้วน (อนุมัติสอบ)</span>
+            <div class="flex items-end justify-between mt-2">
+              <h3 id="admStatApproved" class="text-3xl font-bold text-emerald-600">0</h3>
+              <span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-circle-check"></i></span>
+            </div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200/70">
+            <span class="text-xs font-medium text-slate-500">รอตรวจสอบ / แก้ไขเอกสาร</span>
+            <div class="flex items-end justify-between mt-2">
+              <h3 id="admStatPending" class="text-3xl font-bold text-amber-500">0</h3>
+              <span class="w-10 h-10 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center"><i class="fa-solid fa-clock"></i></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-6 rounded-2xl shadow-xs border border-slate-200/70">
+            <h4 class="font-bold text-slate-800 text-sm mb-4">สถิติผู้สมัครแยกตามระดับชั้นและประเภท</h4>
+            <div class="h-60">
+              <canvas id="chartTracks"></canvas>
+            </div>
+          </div>
+          <div class="bg-white p-6 rounded-2xl shadow-xs border border-slate-200/70">
+            <h4 class="font-bold text-slate-800 text-sm mb-4">สัดส่วนสถานะการตรวจสอบเอกสาร</h4>
+            <div class="h-60 flex justify-center">
+              <canvas id="chartStatus"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Management Table & Controls -->
+        <div class="bg-white rounded-2xl shadow-xs border border-slate-200/70 overflow-hidden">
+          <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div>
+              <h3 class="font-bold text-slate-800 text-base">รายชื่อผู้สมัครและจัดการสถานะเอกสาร</h3>
+              <p class="text-xs text-slate-500">ตรวจสอบเอกสารใน Google Drive และเปลี่ยนสถานะเป็น "เอกสารครบถ้วน" เพื่อให้นักเรียนพิมพ์บัตรสอบได้</p>
+            </div>
+            <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+              <input type="text" id="admSearchInput" onkeyup="filterAdminTable()" placeholder="ค้นหาชื่อ, เลขใบสมัคร, บัตร ปชช..."
+                class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-skBlue-500 flex-1 sm:w-56">
+              <button onclick="openAdminEditModal()" class="px-4 py-2 rounded-xl bg-skBlue-600 hover:bg-skBlue-700 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-plus"></i> เพิ่มผู้สมัครใหม่
+              </button>
+              <button onclick="openPreRegModal()" class="px-4 py-2 rounded-xl bg-skPink-600 hover:bg-skPink-700 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-ticket"></i> เพิ่มสิทธิ์ใบสมัคร
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <th class="p-3.5 font-semibold">เลขใบสมัคร / ช่องทาง</th>
+                  <th class="p-3.5 font-semibold">ชื่อ - นามสกุล / เลข ปชช.</th>
+                  <th class="p-3.5 font-semibold">ระดับ / แผนการเรียน</th>
+                  <th class="p-3.5 font-semibold">หลักฐาน (Drive)</th>
+                  <th class="p-3.5 font-semibold">สถานะเอกสาร</th>
+                  <th class="p-3.5 font-semibold text-right">จัดการ (แก้ไข/ลบ)</th>
+                </tr>
+              </thead>
+              <tbody id="admTableBody" class="divide-y divide-slate-100">
+                <tr>
+                  <td colspan="6" class="p-8 text-center text-slate-400">กำลังโหลดข้อมูลผู้สมัคร...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       MODAL 4: ADMIN EDIT / ADD APPLICANT MODAL
+       ======================================================== -->
+  <div id="adminEditModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-xl w-full p-6 border border-slate-100">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
+        <h3 id="admEditTitle" class="text-lg font-bold text-slate-800">แก้ไขข้อมูลและตรวจสอบเอกสารผู้สมัคร</h3>
+        <button onclick="closeAdminEditModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <form onsubmit="handleAdminSaveApplicant(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="edit_isNew" value="false">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">เลขใบสมัคร</label>
+            <input type="text" id="edit_appId" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-mono">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">เลขบัตรประชาชน 13 หลัก *</label>
+            <input type="text" id="edit_nationalId" maxlength="13" required class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">คำนำหน้า</label>
+            <select id="edit_prefix" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+              <option value="เด็กชาย">เด็กชาย</option>
+              <option value="เด็กหญิง">เด็กหญิง</option>
+              <option value="นาย">นาย</option>
+              <option value="นางสาว">นางสาว</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">ชื่อ *</label>
+            <input type="text" id="edit_firstName" required class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">นามสกุล *</label>
+            <input type="text" id="edit_lastName" required class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">ระดับชั้น</label>
+            <select id="edit_gradeLevel" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+              <option value="ม.1">ม.1</option>
+              <option value="ม.4">ม.4</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">ประเภท</label>
+            <input type="text" id="edit_track" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">แผนการเรียน</label>
+            <input type="text" id="edit_plan1" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">เบอร์โทร</label>
+            <input type="text" id="edit_phone" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">เลขที่นั่งสอบ</label>
+            <input type="text" id="edit_seatNumber" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-skPink-600">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">ห้องสอบ</label>
+            <input type="text" id="edit_examRoom" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <label class="block font-bold text-slate-800">ผลการตรวจสอบเอกสาร (Admin Verification)</label>
+          <select id="edit_status" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-semibold text-sm">
+            <option value="รอตรวจสอบ">🟡 รอตรวจสอบ</option>
+            <option value="เอกสารครบถ้วน">🟢 เอกสารครบถ้วน (อนุญาตให้พิมพ์บัตรสอบ)</option>
+            <option value="แก้ไขเอกสาร">🔴 แก้ไขเอกสาร (แจ้งให้นักเรียนอัปโหลดใหม่)</option>
+          </select>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">หมายเหตุจากเจ้าหน้าที่ (แสดงให้นักเรียนเห็น)</label>
+            <input type="text" id="edit_adminNote" placeholder="เช่น เอกสารถูกต้องครบถ้วน / กรุณาอัปโหลด ปพ.1 ใหม่ให้ชัดเจน" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+        </div>
+
+        <div class="pt-3 flex justify-end gap-2">
+          <button type="button" onclick="closeAdminEditModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-semibold">ยกเลิก</button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm">บันทึกข้อมูล</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       MODAL 5: ADD PRE-REGISTRATION CODE (เพิ่มเลขใบสมัครที่ขาย)
+       ======================================================== -->
+  <div id="preRegModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 border border-slate-100">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
+        <h3 class="text-base font-bold text-slate-800">เพิ่มสิทธิ์เลขใบสมัคร (สำหรับผู้ซื้อใบสมัคร)</h3>
+        <button onclick="document.getElementById('preRegModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="handleAddPreReg(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">เลขใบสมัคร (เช่น SK2570-0003) *</label>
+          <input type="text" id="pre_appId" required placeholder="SK2570-XXXX" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 uppercase">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">เลขประจำตัวประชาชนผู้ซื้อ 13 หลัก *</label>
+          <input type="text" id="pre_nid" maxlength="13" pattern="[0-9]{13}" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">ชื่อ-นามสกุล ผู้ซื้อใบสมัคร *</label>
+          <input type="text" id="pre_name" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">ระดับชั้น</label>
+          <select id="pre_grade" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300">
+            <option value="ม.1">ม.1</option>
+            <option value="ม.4">ม.4</option>
+          </select>
+        </div>
+        <div class="pt-3 flex justify-end gap-2">
+          <button type="button" onclick="document.getElementById('preRegModal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 font-semibold">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-skPink-600 text-white font-semibold">บันทึกสิทธิ์</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       JAVASCRIPT LOGIC (FRONTEND + GAS BRIDGE + MOCK FALLBACK)
+       ======================================================== -->
+  <script>
+    // ตรวจสอบว่ากำลังรันอยู่บน Google Apps Script หรือเปิดพรีวิวไฟล์ HTML ทั่วไป
+    const isGAS = typeof google !== 'undefined' && google.script && google.script.run;
+
+    // State กลางของแอปพลิเคชัน
+    let currentSession = {
+      appId: '',
+      regType: '',
+      nationalId: '',
+      existingData: null
+    };
+    let adminApplications = [];
+    let chartTracksInstance = null;
+    let chartStatusInstance = null;
+    let countdownInterval = null;
+
+    // ฐานข้อมูลจำลองกรณีเปิดพรีวิวนอก Google Apps Script (เพื่อให้ทดสอบได้ครบทุกปุ่มทันที)
+    const mockDB = {
+      settings: { CLOSING_DATE: '2027-03-15T16:30:00' },
+      preRegs: [
+        { appId: 'SK2570-0001', nationalId: '1199900000001', buyerName: 'ด.ช.รักเรียน เพียรศึกษา', gradeLevel: 'ม.1' }
+      ],
+      applications: [
+        {
+          appId: 'SK2570-0001', regType: 'PRE_BOUGHT', nationalId: '1199900000001',
+          prefix: 'เด็กชาย', firstName: 'รักเรียน', lastName: 'เพียรศึกษา', birthDate: '12/04/2557',
+          phone: '0812345678', oldSchool: 'โรงเรียนอนุบาลสระบุรี', gpax: '3.92',
+          parentName: 'นายสมศักดิ์ เพียรศึกษา', parentRelation: 'บิดา', parentPhone: '0899998888',
+          address: '123 ต.ปากเพรียว อ.เมือง จ.สระบุรี', gradeLevel: 'ม.1', track: 'ห้องเรียนพิเศษ',
+          plan1: 'โครงการ SMTE (วิทย์-คณิต-เทคโนโลยี)', plan2: '-',
+          photoUrl: 'https://placehold.co/150x200/FCE4EC/E91E63?text=Student',
+          doc1Url: '#', doc2Url: '#', status: 'เอกสารครบถ้วน',
+          adminNote: 'เอกสารถูกต้องครบถ้วน อนุมัติเข้าสอบ', seatNumber: '1001', examRoom: 'อาคาร 1 ห้อง 101'
+        }
+      ]
+    };
+
+    // ==========================================
+    // 1. INITIALIZATION & BACKEND BRIDGE
+    // ==========================================
+    document.addEventListener('DOMContentLoaded', () => {
+      updatePlanOptions();
+      loadInitialPublicData();
+    });
+
+    function callBackend(action, payload = {}) {
+      return new Promise((resolve) => {
+        if (isGAS) {
+          google.script.run
+            .withSuccessHandler((res) => resolve(res))
+            .withFailureHandler((err) => resolve({ success: false, message: err.message }))
+            .apiHandler(action, payload);
+        } else {
+          setTimeout(() => resolve(mockBackendRouter(action, payload)), 400);
+        }
+      });
+    }
+
+    async function loadInitialPublicData() {
+      // เริ่มนับถอยหลังด้วยค่าเริ่มต้นทันทีโดยไม่ต้องรอฐานข้อมูลโหลดเสร็จ
+      startCountdown('2027-03-15T16:30:00');
+      
+      const res = await callBackend('getPublicSettings');
+      if (res && res.success) {
+        document.getElementById('statTotal').textContent = res.stats.total;
+        if (res.settings && res.settings.CLOSING_DATE) {
+          startCountdown(res.settings.CLOSING_DATE);
+        }
+      } else {
+        document.getElementById('statTotal').textContent = '0';
+      }
+    }
+
+    function startCountdown(targetDateStr) {
+      let parsedTime = new Date(targetDateStr).getTime();
+      // กรณีรูปแบบวันที่จาก Google Sheets ไม่เป็นมาตรฐาน ISO ให้ใช้ค่าสำรอง
+      if (isNaN(parsedTime)) {
+        parsedTime = new Date('2027-03-15T16:30:00+07:00').getTime();
+      }
+
+      if (countdownInterval) clearInterval(countdownInterval);
+
+      const updateTimer = () => {
+        const now = new Date().getTime();
+        const diff = Math.max(0, parsedTime - now);
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const secs = Math.floor((diff % (1000 * 60)) / 1000);
+
+        document.getElementById('cd-days').textContent = String(days).padStart(2, '0');
+        document.getElementById('cd-hours').textContent = String(hours).padStart(2, '0');
+        document.getElementById('cd-mins').textContent = String(mins).padStart(2, '0');
+        document.getElementById('cd-secs').textContent = String(secs).padStart(2, '0');
+      };
+
+      updateTimer(); // อัปเดตตัวเลขทันทีโดยไม่ต้องรอครบ 1 วินาทีแรก
+      countdownInterval = setInterval(updateTimer, 1000);
+    }
+
+    // ==========================================
+    // 2. UI HELPERS (LOADER, ALERTS, MODALS)
+    // ==========================================
+    function showLoader(title = 'กำลังโหลดข้อมูล...', sub = 'กรุณารอสักครู่ ระบบกำลังเชื่อมต่อฐานข้อมูล') {
+      document.getElementById('loaderTitle').textContent = title;
+      document.getElementById('loaderSub').textContent = sub;
+      document.getElementById('globalLoader').classList.remove('hidden');
+      document.getElementById('globalLoader').classList.add('flex');
+    }
+
+    function hideLoader() {
+      document.getElementById('globalLoader').classList.add('hidden');
+      document.getElementById('globalLoader').classList.remove('flex');
+    }
+
+    function showAlert(title, message, type = 'info') {
+      const modal = document.getElementById('customAlertModal');
+      const iconBox = document.getElementById('alertIconBox');
+      const icon = document.getElementById('alertIcon');
+      
+      document.getElementById('alertTitle').textContent = title;
+      document.getElementById('alertMessage').textContent = message;
+      document.getElementById('alertCancelBtn').classList.add('hidden');
+      document.getElementById('alertConfirmBtn').onclick = closeAlert;
+
+      if (type === 'success') {
+        iconBox.className = 'w-10 h-10 rounded-full flex items-center justify-center bg-emerald-50 text-emerald-600 text-xl';
+        icon.className = 'fa-solid fa-circle-check';
+      } else if (type === 'error') {
+        iconBox.className = 'w-10 h-10 rounded-full flex items-center justify-center bg-rose-50 text-rose-600 text-xl';
+        icon.className = 'fa-solid fa-triangle-exclamation';
+      } else {
+        iconBox.className = 'w-10 h-10 rounded-full flex items-center justify-center bg-skBlue-50 text-skBlue-600 text-xl';
+        icon.className = 'fa-solid fa-circle-info';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAlert() {
+      document.getElementById('customAlertModal').classList.add('hidden');
+      document.getElementById('customAlertModal').classList.remove('flex');
+    }
+
+    function toggleMobileMenu() {
+      document.getElementById('mobileMenu').classList.toggle('hidden');
+    }
+
+    function showSyllabusModal(grade) {
+      showAlert(
+        `ระเบียบการรับสมัคร ระดับชั้น ${grade} ปีการศึกษา 2570`,
+        `โรงเรียนสวนกุหลาบวิทยาลัย สระบุรี เปิดรับสมัครนักเรียนชั้น ${grade} ประเภทห้องเรียนพิเศษ และห้องเรียนปกติ ผู้สมัครต้องมีคุณสมบัติครบถ้วนตามประกาศของโรงเรียน และเตรียมเอกสาร ปพ.1 สำเนาทะเบียนบ้าน และรูปถ่ายขนาด 1.5 นิ้ว เพื่ออัปโหลดในระบบ`
+      );
+    }
+
+    // ==========================================
+    // 3. APPLICANT AUTHENTICATION & WIZARD FLOW
+    // ==========================================
+    function openApplyAuthModal(presetGrade = null) {
+      if (presetGrade) {
+        document.getElementById('f_gradeLevel').value = presetGrade;
+        updatePlanOptions();
+      }
+      document.getElementById('applyAuthModal').classList.remove('hidden');
+      document.getElementById('applyAuthModal').classList.add('flex');
+    }
+
+    function closeApplyAuthModal() {
+      document.getElementById('applyAuthModal').classList.add('hidden');
+      document.getElementById('applyAuthModal').classList.remove('flex');
+    }
+
+    function switchAuthTab(mode) {
+      const tabPre = document.getElementById('tabPreBought');
+      const tabWalk = document.getElementById('tabWalkIn');
+      const formPre = document.getElementById('formAuthPreBought');
+      const formWalk = document.getElementById('formAuthWalkIn');
+
+      if (mode === 'PRE_BOUGHT') {
+        tabPre.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-white text-skPink-600 shadow-xs transition';
+        tabWalk.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+        formPre.classList.remove('hidden');
+        formWalk.classList.add('hidden');
+      } else {
+        tabWalk.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-white text-skBlue-600 shadow-xs transition';
+        tabPre.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+        formWalk.classList.remove('hidden');
+        formPre.classList.add('hidden');
+      }
+    }
+
+    async function handleAuthPreBought(e) {
+      e.preventDefault();
+      const appId = document.getElementById('authAppId').value.trim();
+      const nationalId = document.getElementById('authNidPre').value.trim();
+
+      showLoader('กำลังตรวจสอบเลขใบสมัคร...', 'กำลังตรวจสอบสิทธิ์การสมัครกับฐานข้อมูลโรงเรียน');
+      const res = await callBackend('verifyApplicantLogin', { appId, nationalId });
+      hideLoader();
+
+      if (!res.success) {
+        showAlert('เข้าสู่ระบบไม่สำเร็จ', res.message, 'error');
+        return;
+      }
+
+      currentSession = {
+        appId: res.appId,
+        regType: 'PRE_BOUGHT',
+        nationalId: res.nationalId,
+        existingData: res.existingData
+      };
+      closeApplyAuthModal();
+      openApplicationWizard(res);
+    }
+
+    async function handleAuthWalkIn(e) {
+      e.preventDefault();
+      const nationalId = document.getElementById('authNidWalkIn').value.trim();
+      const teacherCode = document.getElementById('authTeacherCode').value.trim();
+
+      showLoader('กำลังยืนยันรหัสผ่านของครู...', 'ตรวจสอบสิทธิ์เจ้าหน้าที่รับสมัครโรงเรียน');
+      const res = await callBackend('verifyTeacherCode', { nationalId, teacherCode });
+      hideLoader();
+
+      if (!res.success) {
+        showAlert('รหัสยืนยันไม่ถูกต้อง', res.message, 'error');
+        return;
+      }
+
+      currentSession = {
+        appId: res.appId,
+        regType: 'SCHOOL_WALKIN',
+        nationalId: res.nationalId,
+        existingData: res.existingData
+      };
+      closeApplyAuthModal();
+      openApplicationWizard(res);
+    }
+
+    function openApplicationWizard(authInfo) {
+      document.getElementById('fullApplicationForm').reset();
+      document.getElementById('wizDisplayAppId').textContent = currentSession.appId;
+      document.getElementById('wizBadgeType').textContent = currentSession.regType === 'PRE_BOUGHT' 
+        ? 'ซื้อใบสมัครล่วงหน้า' 
+        : `สมัครที่โรงเรียน (โดย ${authInfo.teacherName || 'ครูผู้รับสมัคร'})`;
+      
+      document.getElementById('f_nationalId').value = currentSession.nationalId;
+
+      if (authInfo.presetGrade) {
+        document.getElementById('f_gradeLevel').value = authInfo.presetGrade;
+        updatePlanOptions();
+      }
+
+      // ถ้ามีข้อมูลเก่าที่เคยกรอกไว้ ให้นำมาเติมอัตโนมัติ (กรณีเข้ามาแก้ไขเอกสาร)
+      if (currentSession.existingData) {
+        const d = currentSession.existingData;
+        document.getElementById('f_prefix').value = d.prefix || 'เด็กชาย';
+        document.getElementById('f_firstName').value = d.firstName || '';
+        document.getElementById('f_lastName').value = d.lastName || '';
+        document.getElementById('f_birthDate').value = d.birthDate || '';
+        document.getElementById('f_phone').value = d.phone || '';
+        document.getElementById('f_oldSchool').value = d.oldSchool || '';
+        document.getElementById('f_gpax').value = d.gpax || '';
+        document.getElementById('f_parentName').value = d.parentName || '';
+        document.getElementById('f_parentRelation').value = d.parentRelation || 'บิดา';
+        document.getElementById('f_parentPhone').value = d.parentPhone || '';
+        document.getElementById('f_address').value = d.address || '';
+        document.getElementById('f_gradeLevel').value = d.gradeLevel || 'ม.1';
+        document.getElementById('f_track').value = d.track || 'ห้องเรียนพิเศษ';
+        updatePlanOptions();
+        document.getElementById('f_plan1').value = d.plan1 || '';
+        document.getElementById('f_plan2').value = d.plan2 || '';
+
+        if (d.photoUrl) document.getElementById('prev_photo').classList.remove('hidden');
+        if (d.doc1Url) document.getElementById('prev_doc1').classList.remove('hidden');
+        if (d.doc2Url) document.getElementById('prev_doc2').classList.remove('hidden');
+      } else {
+        document.getElementById('prev_photo').classList.add('hidden');
+        document.getElementById('prev_doc1').classList.add('hidden');
+        document.getElementById('prev_doc2').classList.add('hidden');
+      }
+
+      goWizardStep(1);
+      document.getElementById('applicationWizardModal').classList.remove('hidden');
+      document.getElementById('applicationWizardModal').classList.add('flex');
+    }
+
+    function closeWizardModal() {
+      document.getElementById('applicationWizardModal').classList.add('hidden');
+      document.getElementById('applicationWizardModal').classList.remove('flex');
+    }
+
+    function goWizardStep(step) {
+      // Validate step 1 before moving to 2
+      if (step === 2) {
+        if (!document.getElementById('f_firstName').value || !document.getElementById('f_lastName').value || !document.getElementById('f_oldSchool').value) {
+          showAlert('ข้อมูลไม่ครบถ้วน', 'กรุณากรอกชื่อ นามสกุล และโรงเรียนเดิมให้ครบถ้วนก่อนดำเนินการต่อ', 'error');
+          return;
+        }
+      }
+      // Validate step 2 before moving to 3
+      if (step === 3) {
+        if (!document.getElementById('f_parentName').value || !document.getElementById('f_parentPhone').value || !document.getElementById('f_address').value) {
+          showAlert('ข้อมูลไม่ครบถ้วน', 'กรุณากรอกข้อมูลผู้ปกครองและที่อยู่ให้ครบถ้วนก่อนดำเนินการต่อ', 'error');
+          return;
+        }
+      }
+
+      [1, 2, 3].forEach(s => {
+        document.getElementById(`wizStep${s}`).classList.toggle('hidden', s !== step);
+        const circle = document.getElementById(`stepCircle${s}`);
+        const label = document.getElementById(`stepLabel${s}`);
+        if (s <= step) {
+          circle.className = 'w-8 h-8 rounded-full bg-skPink-600 text-white font-bold text-sm flex items-center justify-center';
+          label.className = 'text-xs sm:text-sm font-bold text-skPink-600';
+        } else {
+          circle.className = 'w-8 h-8 rounded-full bg-slate-200 text-slate-600 font-bold text-sm flex items-center justify-center';
+          label.className = 'text-xs sm:text-sm font-medium text-slate-500';
+        }
+      });
+
+      document.getElementById('stepBar1').style.width = step >= 2 ? '100%' : '0%';
+      document.getElementById('stepBar2').style.width = step >= 3 ? '100%' : '0%';
+    }
+
+    function updatePlanOptions() {
+      const grade = document.getElementById('f_gradeLevel').value;
+      const track = document.getElementById('f_track').value;
+      const plan1 = document.getElementById('f_plan1');
+      const plan2 = document.getElementById('f_plan2');
+
+      let options = [];
+      if (grade === 'ม.1') {
+        if (track === 'ห้องเรียนพิเศษ') {
+          options = ['โครงการ SMTE (วิทย์-คณิต-เทคโนโลยี)', 'โครงการ MEP (Mini English Program)'];
+        } else if (track === 'ห้องเรียนปกติ') {
+          options = ['ห้องเรียนปกติ (ในเขตพื้นที่บริการ)', 'ห้องเรียนปกติ (นอกเขตพื้นที่บริการ)'];
+        } else {
+          options = ['ความสามารถพิเศษ ด้านดนตรี/นาฏศิลป์', 'ความสามารถพิเศษ ด้านกีฬา', 'ความสามารถพิเศษ ด้านศิลปะ'];
+        }
+      } else {
+        if (track === 'ห้องเรียนพิเศษ') {
+          options = ['โครงการ SMTE / พสวท. (สมทบ)', 'โครงการ MEP (ภาษาอังกฤษ)', 'โครงการเตรียมวิศวกรรมศาสตร์'];
+        } else if (track === 'ห้องเรียนปกติ') {
+          options = ['แผนการเรียน วิทยาศาสตร์ - คณิตศาสตร์', 'แผนการเรียน ศิลป์ - คำนวณ (คณิต-อังกฤษ)', 'แผนการเรียน ศิลป์ - ภาษาจีน', 'แผนการเรียน ศิลป์ - ภาษาญี่ปุ่น', 'แผนการเรียน ไทย - สังคม - ธุรกิจ'];
+        } else {
+          options = ['ความสามารถพิเศษ ด้านกีฬา', 'ความสามารถพิเศษ ด้านดนตรีและศิลปะ'];
+        }
+      }
+
+      plan1.innerHTML = options.map(o => `<option value="${o}">${o}</option>`).join('');
+      plan2.innerHTML = `<option value="-">-- ไม่เลือกอันดับสำรอง --</option>` + options.map(o => `<option value="${o}">${o}</option>`).join('');
+    }
+
+    // แปลงไฟล์เป็น Base64 เพื่อส่งไปยัง Google Apps Script
+    function readFileAsBase64(fileInput) {
+      return new Promise((resolve) => {
+        const file = fileInput.files[0];
+        if (!file) {
+          resolve(null);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          resolve({
+            name: file.name,
+            mimeType: file.type,
+            data: reader.result
+          });
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleFinalSubmit(e) {
+      e.preventDefault();
+      
+      const hasExisting = !!currentSession.existingData;
+      const photoInput = document.getElementById('file_photo');
+      const doc1Input = document.getElementById('file_doc1');
+      const doc2Input = document.getElementById('file_doc2');
+
+      if (!hasExisting && (!photoInput.files[0] || !doc1Input.files[0] || !doc2Input.files[0])) {
+        showAlert('กรุณาแนบเอกสารให้ครบถ้วน', 'กรุณาอัปโหลดรูปถ่ายนักเรียน ใบ ปพ.1 และสำเนาทะเบียนบ้านให้ครบทั้ง 3 รายการ', 'error');
+        return;
+      }
+
+      showLoader('กำลังส่งใบสมัครและอัปโหลดไฟล์...', 'ระบบกำลังจัดคิวและบันทึกเอกสารลง Google Drive กรุณาอย่าปิดหน้าต่างนี้');
+
+      const [photoFile, doc1File, doc2File] = await Promise.all([
+        readFileAsBase64(photoInput),
+        readFileAsBase64(doc1Input),
+        readFileAsBase64(doc2Input)
+      ]);
+
+      const payload = {
+        appId: currentSession.appId,
+        regType: currentSession.regType,
+        nationalId: currentSession.nationalId,
+        prefix: document.getElementById('f_prefix').value,
+        firstName: document.getElementById('f_firstName').value.trim(),
+        lastName: document.getElementById('f_lastName').value.trim(),
+        birthDate: document.getElementById('f_birthDate').value.trim(),
+        phone: document.getElementById('f_phone').value.trim(),
+        oldSchool: document.getElementById('f_oldSchool').value.trim(),
+        gpax: document.getElementById('f_gpax').value.trim(),
+        parentName: document.getElementById('f_parentName').value.trim(),
+        parentRelation: document.getElementById('f_parentRelation').value,
+        parentPhone: document.getElementById('f_parentPhone').value.trim(),
+        address: document.getElementById('f_address').value.trim(),
+        gradeLevel: document.getElementById('f_gradeLevel').value,
+        track: document.getElementById('f_track').value,
+        plan1: document.getElementById('f_plan1').value,
+        plan2: document.getElementById('f_plan2').value,
+        photoFile,
+        doc1File,
+        doc2File
+      };
+
+      const res = await callBackend('submitApplication', payload);
+      hideLoader();
+
+      if (res.isQueueFull) {
+        showAlert('คิวการส่งข้อมูลหนาแน่น', res.message, 'info');
+        return;
+      }
+
+      if (!res.success) {
+        showAlert('ส่งใบสมัครไม่สำเร็จ', res.message, 'error');
+        return;
+      }
+
+      closeWizardModal();
+      showAlert(
+        'ส่งใบสมัครสำเร็จเรียบร้อย!',
+        `เลขใบสมัครของคุณคือ ${res.appId} ขณะนี้อยู่ในขั้นตอน "รอเจ้าหน้าที่ตรวจสอบเอกสาร" คุณสามารถติดตามสถานะและพิมพ์บัตรสอบได้ที่ส่วนตรวจสอบสถานะด้านล่าง`,
+        'success'
+      );
+      
+      // นำเลขบัตรประชาชนไปใส่ในช่องตรวจสอบสถานะให้อัตโนมัติ
+      document.getElementById('statusNationalId').value = currentSession.nationalId;
+      loadInitialPublicData();
+    }
+
+    // ==========================================
+    // 4. CHECK STATUS & PRINT EXAM CARD
+    // ==========================================
+    async function handleCheckStatus(e) {
+      e.preventDefault();
+      const nid = document.getElementById('statusNationalId').value.trim();
+      if (nid.length !== 13) {
+        showAlert('รูปแบบไม่ถูกต้อง', 'กรุณากรอกเลขประจำตัวประชาชน 13 หลัก', 'error');
+        return;
+      }
+
+      showLoader('กำลังค้นหาข้อมูลผู้สมัคร...', 'กำลังตรวจสอบสถานะล่าสุดจากฐานข้อมูล');
+      const res = await callBackend('checkStatus', { nationalId: nid });
+      hideLoader();
+
+      const container = document.getElementById('statusResultContainer');
+      const cardWrapper = document.getElementById('examCardWrapper');
+      const banner = document.getElementById('statusBanner');
+      const statusText = document.getElementById('resStatusText');
+      const noteText = document.getElementById('resAdminNote');
+      const actionBtns = document.getElementById('resActionBtns');
+
+      if (!res.success) {
+        container.classList.add('hidden');
+        showAlert('ไม่พบข้อมูล', res.message, 'error');
+        return;
+      }
+
+      const d = res.data;
+      container.classList.remove('hidden');
+      actionBtns.innerHTML = '';
+
+      if (d.status === 'เอกสารครบถ้วน') {
+        banner.className = 'p-5 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-900 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4';
+        statusText.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i> เอกสารครบถ้วน (อนุมัติเข้าสอบ)`;
+        noteText.textContent = d.adminNote || 'เอกสารผ่านการตรวจสอบเรียบร้อยแล้ว สามารถสั่งพิมพ์บัตรประจำตัวผู้สอบได้ทันที';
+        
+        // เติมข้อมูลลงบัตรสอบ
+        document.getElementById('cardSeatNo').textContent = d.seatNumber || '1001';
+        document.getElementById('cardAppId').textContent = d.appId;
+        document.getElementById('cardFullName').textContent = `${d.prefix}${d.firstName} ${d.lastName}`;
+        document.getElementById('cardNid').textContent = d.nationalId;
+        document.getElementById('cardGradeTrack').textContent = `ระดับชั้น ${d.gradeLevel} (${d.track})`;
+        document.getElementById('cardPlan').textContent = d.plan1;
+        document.getElementById('cardRoom').textContent = d.examRoom || 'อาคาร 1 ห้อง 101';
+
+        if (d.photoUrl && d.photoUrl.startsWith('http')) {
+          // แสดงรูปภาพถ้าเป็นลิงก์รูปภาพโดยตรง
+          document.getElementById('cardPhotoImg').src = d.photoUrl;
+          document.getElementById('cardPhotoImg').classList.remove('hidden');
+          document.getElementById('cardPhotoPlaceholder').classList.add('hidden');
+        }
+
+        cardWrapper.classList.remove('hidden');
+      } else if (d.status === 'แก้ไขเอกสาร') {
+        banner.className = 'p-5 rounded-2xl border border-rose-200 bg-rose-50 text-rose-900 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4';
+        statusText.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-600 mr-1.5"></i> กรุณาแก้ไขเอกสาร`;
+        noteText.textContent = `หมายเหตุจากเจ้าหน้าที่: ${d.adminNote || 'เอกสารบางรายการไม่ชัดเจน กรุณาเข้าสู่ระบบเพื่ออัปโหลดใหม่'}`;
+        cardWrapper.classList.add('hidden');
+        
+        actionBtns.innerHTML = `
+          <button onclick="openApplyAuthModal()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition">
+            <i class="fa-solid fa-pen mr-1"></i> เข้าสู่ระบบเพื่อแก้ไขเอกสาร
+          </button>
+        `;
+      } else {
+        banner.className = 'p-5 rounded-2xl border border-amber-200 bg-amber-50 text-amber-900 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4';
+        statusText.innerHTML = `<i class="fa-solid fa-hourglass-half text-amber-600 mr-1.5"></i> รอเจ้าหน้าที่ตรวจสอบเอกสาร`;
+        noteText.textContent = `เลขใบสมัคร: ${d.appId} (${d.prefix}${d.firstName} ${d.lastName}) — เจ้าหน้าที่กำลังตรวจสอบเอกสาร เมื่ออนุมัติแล้วจึงจะพิมพ์บัตรสอบได้`;
+        cardWrapper.classList.add('hidden');
+      }
+    }
+
+    // ==========================================
+    // 5. ADMIN DASHBOARD & CRUD OPERATIONS
+    // ==========================================
+    function openAdminModal() {
+      document.getElementById('adminModal').classList.remove('hidden');
+      document.getElementById('adminLoginBox').classList.remove('hidden');
+      document.getElementById('adminDashboardBox').classList.add('hidden');
+    }
+
+    function closeAdminModal() {
+      document.getElementById('adminModal').classList.add('hidden');
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('admUser').value.trim();
+      const password = document.getElementById('admPass').value.trim();
+
+      showLoader('กำลังตรวจสอบสิทธิ์ผู้ดูแลระบบ...', 'เข้าสู่ระบบหลังบ้านโรงเรียนสวนกุหลาบวิทยาลัย สระบุรี');
+      const res = await callBackend('adminLogin', { username, password });
+      hideLoader();
+
+      if (!res.success) {
+        showAlert('เข้าสู่ระบบไม่สำเร็จ', res.message, 'error');
+        return;
+      }
+
+      document.getElementById('adminLoginBox').classList.add('hidden');
+      document.getElementById('adminDashboardBox').classList.remove('hidden');
+      loadAdminData();
+    }
+
+    async function triggerAutoSetupDB() {
+      showLoader('กำลังสร้างฐานข้อมูลอัตโนมัติ...', 'กำลังสร้างชีต Applications, PreRegistrations, Admins และ Settings ใน Google Sheets');
+      const res = await callBackend('initDatabase');
+      hideLoader();
+
+      if (res.success) {
+        showAlert('สร้างฐานข้อมูลสำเร็จ!', res.message, 'success');
+        loadAdminData();
+      } else {
+        showAlert('เกิดข้อผิดพลาด', res.message, 'error');
+      }
+    }
+
+    async function loadAdminData() {
+      showLoader('กำลังโหลดข้อมูล Dashboard...', 'ดึงข้อมูลผู้สมัครและสถิติล่าสุด');
+      const res = await callBackend('getAdminDashboardData');
+      hideLoader();
+
+      if (!res || !res.success) {
+        if (res && res.needsSetup) {
+          showAlert('ยังไม่มีฐานข้อมูล', 'กรุณากดปุ่มสีเขียว "สร้างฐานข้อมูลอัตโนมัติ (Google Sheets)" ด้านบนขวาเพื่อเริ่มต้นใช้งาน', 'info');
+        } else {
+          showAlert('ไม่สามารถโหลดข้อมูลได้', (res && res.message) ? res.message : 'การเชื่อมต่อฐานข้อมูลขัดข้อง กรุณากดรีเฟรชข้อมูลอีกครั้ง', 'error');
+        }
+        return;
+      }
+
+      adminApplications = Array.isArray(res.applications) ? res.applications : [];
+      renderAdminStatsAndCharts();
+      renderAdminTable(adminApplications);
+    }
+
+    function renderAdminStatsAndCharts() {
+      const total = adminApplications.length;
+      const m1 = adminApplications.filter(a => a.gradeLevel === 'ม.1').length;
+      const m4 = adminApplications.filter(a => a.gradeLevel === 'ม.4').length;
+      const approved = adminApplications.filter(a => a.status === 'เอกสารครบถ้วน').length;
+      const pending = total - approved;
+
+      document.getElementById('admStatTotal').textContent = total;
+      document.getElementById('admStatM1').textContent = m1;
+      document.getElementById('admStatM4').textContent = m4;
+      document.getElementById('admStatApproved').textContent = approved;
+      document.getElementById('admStatPending').textContent = pending;
+
+      // กราฟแท่ง: แยกตามระดับชั้นและประเภท
+      const ctx1 = document.getElementById('chartTracks').getContext('2d');
+      if (chartTracksInstance) chartTracksInstance.destroy();
+      chartTracksInstance = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: ['ม.1 ห้องพิเศษ', 'ม.1 ห้องปกติ', 'ม.4 ห้องพิเศษ', 'ม.4 ห้องปกติ'],
+          datasets: [{
+            label: 'จำนวนผู้สมัคร (คน)',
+            data: [
+              adminApplications.filter(a => a.gradeLevel === 'ม.1' && a.track === 'ห้องเรียนพิเศษ').length,
+              adminApplications.filter(a => a.gradeLevel === 'ม.1' && a.track !== 'ห้องเรียนพิเศษ').length,
+              adminApplications.filter(a => a.gradeLevel === 'ม.4' && a.track === 'ห้องเรียนพิเศษ').length,
+              adminApplications.filter(a => a.gradeLevel === 'ม.4' && a.track !== 'ห้องเรียนพิเศษ').length
+            ],
+            backgroundColor: ['#E91E63', '#F48FB1', '#0288D1', '#81D4FA'],
+            borderRadius: 8
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+
+      // กราฟโดนัท: สถานะเอกสาร
+      const ctx2 = document.getElementById('chartStatus').getContext('2d');
+      if (chartStatusInstance) chartStatusInstance.destroy();
+      chartStatusInstance = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels: ['เอกสารครบถ้วน', 'รอตรวจสอบ', 'แก้ไขเอกสาร'],
+          datasets: [{
+            data: [
+              approved,
+              adminApplications.filter(a => a.status === 'รอตรวจสอบ').length,
+              adminApplications.filter(a => a.status === 'แก้ไขเอกสาร').length
+            ],
+            backgroundColor: ['#10B981', '#F59E0B', '#EF4444'],
+            borderWidth: 0
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function renderAdminTable(list) {
+      const tbody = document.getElementById('admTableBody');
+      if (!list || list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-400">ยังไม่มีข้อมูลผู้สมัครในระบบ</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(app => {
+        let badgeClass = 'bg-amber-100 text-amber-800';
+        if (app.status === 'เอกสารครบถ้วน') badgeClass = 'bg-emerald-100 text-emerald-800';
+        if (app.status === 'แก้ไขเอกสาร') badgeClass = 'bg-rose-100 text-rose-800';
+
+        const safeAppId = String(app.appId || '-');
+        const safeNid = String(app.nationalId || '-');
+        const safePrefix = String(app.prefix || '');
+        const safeFirst = String(app.firstName || '');
+        const safeLast = String(app.lastName || '');
+        const safeGrade = String(app.gradeLevel || '-');
+        const safePlan = String(app.plan1 || '-');
+        const safeStatus = String(app.status || 'รอตรวจสอบ');
+        const safeNote = String(app.adminNote || '');
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="p-3.5">
+              <span class="font-bold text-slate-800 block">${safeAppId}</span>
+              <span class="text-[10px] text-slate-400">${app.regType === 'PRE_BOUGHT' ? 'ซื้อใบสมัคร' : 'สมัครหน้าโรงเรียน'}</span>
+            </td>
+            <td class="p-3.5">
+              <span class="font-semibold text-slate-800 block">${safePrefix}${safeFirst} ${safeLast}</span>
+              <span class="text-[11px] font-mono text-slate-500">${safeNid}</span>
+            </td>
+            <td class="p-3.5">
+              <span class="font-bold ${safeGrade === 'ม.1' ? 'text-skPink-600' : 'text-skBlue-600'}">${safeGrade}</span>
+              <span class="text-slate-600 block text-[11px]">${safePlan}</span>
+            </td>
+            <td class="p-3.5 space-x-1">
+              ${app.photoUrl ? `<a href="${app.photoUrl}" target="_blank" class="inline-block px-2 py-1 rounded bg-slate-100 hover:bg-skPink-50 text-skPink-600 font-medium">รูปถ่าย</a>` : ''}
+              ${app.doc1Url ? `<a href="${app.doc1Url}" target="_blank" class="inline-block px-2 py-1 rounded bg-slate-100 hover:bg-skBlue-50 text-skBlue-600 font-medium">ปพ.1</a>` : ''}
+              ${app.doc2Url ? `<a href="${app.doc2Url}" target="_blank" class="inline-block px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">ทะเบียนบ้าน</a>` : ''}
+            </td>
+            <td class="p-3.5">
+              <span class="px-2.5 py-1 rounded-full font-semibold text-[11px] ${badgeClass}">${safeStatus}</span>
+              ${safeNote ? `<span class="block text-[10px] text-slate-400 mt-1 max-w-[160px] truncate">${safeNote}</span>` : ''}
+            </td>
+            <td class="p-3.5 text-right space-x-1 whitespace-nowrap">
+              <button onclick="openAdminEditModal('${safeAppId}')" class="px-2.5 py-1.5 rounded-lg bg-skBlue-50 text-skBlue-600 hover:bg-skBlue-100 font-semibold transition" title="ตรวจเอกสาร / แก้ไข">
+                <i class="fa-solid fa-pen-to-square"></i> ตรวจ/แก้ไข
+              </button>
+              <button onclick="handleAdminDelete('${safeAppId}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold transition" title="ลบข้อมูล">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function filterAdminTable() {
+      const q = document.getElementById('admSearchInput').value.toLowerCase();
+      const filtered = adminApplications.filter(a => 
+        a.appId.toLowerCase().includes(q) ||
+        a.firstName.toLowerCase().includes(q) ||
+        a.lastName.toLowerCase().includes(q) ||
+        a.nationalId.includes(q)
+      );
+      renderAdminTable(filtered);
+    }
+
+    function openAdminEditModal(appId = null) {
+      const modal = document.getElementById('adminEditModal');
+      if (appId) {
+        const app = adminApplications.find(a => a.appId === appId);
+        document.getElementById('admEditTitle').textContent = `ตรวจสอบเอกสาร / แก้ไขข้อมูล (${app.appId})`;
+        document.getElementById('edit_appId').value = app.appId;
+        document.getElementById('edit_nationalId').value = app.nationalId;
+        document.getElementById('edit_prefix').value = app.prefix;
+        document.getElementById('edit_firstName').value = app.firstName;
+        document.getElementById('edit_lastName').value = app.lastName;
+        document.getElementById('edit_gradeLevel').value = app.gradeLevel;
+        document.getElementById('edit_track').value = app.track;
+        document.getElementById('edit_plan1').value = app.plan1;
+        document.getElementById('edit_phone').value = app.phone;
+        document.getElementById('edit_seatNumber').value = app.seatNumber || '';
+        document.getElementById('edit_examRoom').value = app.examRoom || '';
+        document.getElementById('edit_status').value = app.status;
+        document.getElementById('edit_adminNote').value = app.adminNote || '';
+      } else {
+        document.getElementById('admEditTitle').textContent = 'เพิ่มข้อมูลผู้สมัครใหม่ (โดยเจ้าหน้าที่)';
+        document.getElementById('edit_appId').value = '';
+        document.getElementById('edit_nationalId').value = '';
+        document.getElementById('edit_firstName').value = '';
+        document.getElementById('edit_lastName').value = '';
+        document.getElementById('edit_track').value = 'ห้องเรียนปกติ';
+        document.getElementById('edit_plan1').value = 'ห้องเรียนปกติ';
+        document.getElementById('edit_phone').value = '';
+        document.getElementById('edit_seatNumber').value = '';
+        document.getElementById('edit_examRoom').value = '';
+        document.getElementById('edit_status').value = 'เอกสารครบถ้วน';
+        document.getElementById('edit_adminNote').value = '';
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAdminEditModal() {
+      document.getElementById('adminEditModal').classList.add('hidden');
+      document.getElementById('adminEditModal').classList.remove('flex');
+    }
+
+    async function handleAdminSaveApplicant(e) {
+      e.preventDefault();
+      const payload = {
+        appId: document.getElementById('edit_appId').value.trim(),
+        nationalId: document.getElementById('edit_nationalId').value.trim(),
+        prefix: document.getElementById('edit_prefix').value,
+        firstName: document.getElementById('edit_firstName').value.trim(),
+        lastName: document.getElementById('edit_lastName').value.trim(),
+        gradeLevel: document.getElementById('edit_gradeLevel').value,
+        track: document.getElementById('edit_track').value,
+        plan1: document.getElementById('edit_plan1').value,
+        phone: document.getElementById('edit_phone').value.trim(),
+        seatNumber: document.getElementById('edit_seatNumber').value.trim(),
+        examRoom: document.getElementById('edit_examRoom').value.trim(),
+        status: document.getElementById('edit_status').value,
+        adminNote: document.getElementById('edit_adminNote').value.trim()
+      };
+
+      showLoader('กำลังบันทึกข้อมูล...', 'อัปเดตฐานข้อมูล Google Sheets');
+      const res = await callBackend('saveApplicantAdmin', payload);
+      hideLoader();
+
+      if (res.success) {
+        closeAdminEditModal();
+        showAlert('บันทึกสำเร็จ', res.message, 'success');
+        loadAdminData();
+      } else {
+        showAlert('เกิดข้อผิดพลาด', res.message, 'error');
+      }
+    }
+
+    function handleAdminDelete(appId) {
+      const modal = document.getElementById('customAlertModal');
+      document.getElementById('alertTitle').textContent = 'ยืนยันการลบข้อมูล';
+      document.getElementById('alertMessage').textContent = `คุณต้องการลบข้อมูลใบสมัครเลขที่ ${appId} ออกจากระบบใช่หรือไม่? การกระทำนี้ไม่สามารถกู้คืนได้`;
+      
+      const cancelBtn = document.getElementById('alertCancelBtn');
+      const confirmBtn = document.getElementById('alertConfirmBtn');
+      cancelBtn.classList.remove('hidden');
+      confirmBtn.onclick = async () => {
+        closeAlert();
+        showLoader('กำลังลบข้อมูล...', 'กำลังลบรายการออกจากฐานข้อมูล');
+        const res = await callBackend('deleteApplicant', { appId });
+        hideLoader();
+        if (res.success) {
+          showAlert('ลบข้อมูลสำเร็จ', res.message, 'success');
+          loadAdminData();
+        }
+      };
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openPreRegModal() {
+      document.getElementById('preRegModal').classList.remove('hidden');
+      document.getElementById('preRegModal').classList.add('flex');
+    }
+
+    async function handleAddPreReg(e) {
+      e.preventDefault();
+      const payload = {
+        appId: document.getElementById('pre_appId').value.trim(),
+        nationalId: document.getElementById('pre_nid').value.trim(),
+        buyerName: document.getElementById('pre_name').value.trim(),
+        gradeLevel: document.getElementById('pre_grade').value
+      };
+      showLoader('กำลังเพิ่มสิทธิ์เลขใบสมัคร...', 'บันทึกข้อมูลลงตาราง PreRegistrations');
+      const res = await callBackend('addPreRegCode', payload);
+      hideLoader();
+      if (res.success) {
+        document.getElementById('preRegModal').classList.add('hidden');
+        showAlert('เพิ่มสิทธิ์สำเร็จ', `เพิ่มเลขใบสมัคร ${payload.appId} เรียบร้อยแล้ว`, 'success');
+      }
+    }
+
+    // ==========================================
+    // 6. MOCK BACKEND ROUTER (สำหรับทดสอบพรีวิวในเบราว์เซอร์)
+    // ==========================================
+    function mockBackendRouter(action, payload) {
+      if (action === 'getPublicSettings') {
+        return {
+          success: true,
+          settings: mockDB.settings,
+          stats: { total: mockDB.applications.length, m1: 1, m4: 0 }
+        };
+      }
+      if (action === 'verifyApplicantLogin') {
+        const found = mockDB.preRegs.find(p => p.appId === payload.appId.toUpperCase() && p.nationalId === payload.nationalId);
+        if (!found) return { success: false, message: 'ทดสอบ: ลองใช้เลขใบสมัคร SK2570-0001 และเลข ปชช. 1199900000001' };
+        const existing = mockDB.applications.find(a => a.nationalId === payload.nationalId);
+        return { success: true, appId: found.appId, nationalId: found.nationalId, presetGrade: found.gradeLevel, existingData: existing };
+      }
+      if (action === 'verifyTeacherCode') {
+        if (payload.teacherCode !== 'TEACHER2570') return { success: false, message: 'ทดสอบ: ใช้รหัสครู TEACHER2570' };
+        const existing = mockDB.applications.find(a => a.nationalId === payload.nationalId);
+        return { success: true, appId: 'SKW2570-0099', nationalId: payload.nationalId, teacherName: 'ครูสมชาย (ทดสอบ)', existingData: existing };
+      }
+      if (action === 'submitApplication') {
+        const idx = mockDB.applications.findIndex(a => a.nationalId === payload.nationalId);
+        const newRec = { ...payload, status: 'รอตรวจสอบ', seatNumber: '1002', examRoom: 'อาคาร 1 ห้อง 101', photoUrl: 'https://placehold.co/150x200/FCE4EC/E91E63?text=Photo', doc1Url: '#', doc2Url: '#' };
+        if (idx > -1) mockDB.applications[idx] = newRec;
+        else mockDB.applications.push(newRec);
+        return { success: true, appId: payload.appId };
+      }
+      if (action === 'checkStatus') {
+        const found = mockDB.applications.find(a => a.nationalId === payload.nationalId);
+        if (!found) return { success: false, message: 'ไม่พบข้อมูล (ทดสอบกรอก 1199900000001)' };
+        return { success: true, data: found };
+      }
+      if (action === 'adminLogin') {
+        if (payload.username === 'admin' && payload.password === 'sks2570') return { success: true };
+        return { success: false, message: 'ทดสอบ Admin: ใช้ admin / sks2570' };
+      }
+      if (action === 'initDatabase') {
+        return { success: true, message: 'จำลองการสร้างฐานข้อมูลใน Google Sheets เรียบร้อยแล้ว!' };
+      }
+      if (action === 'getAdminDashboardData') {
+        return { success: true, applications: mockDB.applications };
+      }
+      if (action === 'saveApplicantAdmin') {
+        const idx = mockDB.applications.findIndex(a => a.appId === payload.appId);
+        if (idx > -1) mockDB.applications[idx] = { ...mockDB.applications[idx], ...payload };
+        else mockDB.applications.push({ ...payload, appId: 'SKA2570-0088' });
+        return { success: true, message: 'บันทึกข้อมูลเรียบร้อยแล้ว' };
+      }
+      if (action === 'deleteApplicant') {
+        mockDB.applications = mockDB.applications.filter(a => a.appId !== payload.appId);
+        return { success: true, message: 'ลบข้อมูลเรียบร้อยแล้ว' };
+      }
+      if (action === 'addPreRegCode') {
+        mockDB.preRegs.push(payload);
+        return { success: true };
+      }
+      return { success: false, message: 'Unknown action' };
+    }
+  </script>
+</body>
+</html>
