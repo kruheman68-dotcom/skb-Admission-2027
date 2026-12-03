@@ -367,7 +367,6 @@
                   <span class="text-xs font-semibold text-skBlue-600 bg-skBlue-50 px-2.5 py-0.5 rounded-full">รับ 96 คน</span>
                 </div>
                 <p class="text-xs sm:text-sm text-slate-600">• โครงการห้องเรียนพิเศษวิทยาศาสตร์ฯ (SP)</p>
-                
               </div>
 
               <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
@@ -662,7 +661,7 @@
             <h4 class="font-semibold text-white mb-3 text-sm">ช่องทางติดต่อสอบถาม</h4>
             <ul class="space-y-2 text-xs text-slate-400">
               <li><i class="fa-solid fa-phone text-skPink-500 mr-2"></i> โทรศัพท์: 036-214-099 (ในวันและเวลาราชการ)</li>
-              <li><i class="fa-brands fa-facebook text-skBlue-500 mr-2"></i> Facebook: โรงเรียนสวนกุหลาบวิทยาลัย สระบุรี</li>
+              <li><i class="fa-brands fa-facebook text-skBlue-500 mr-2"></i> Facebook: งานรับนักเรียน โรงเรียนสวนกุหลาบวิทยาลัย สระบุรี</li>
               <li><i class="fa-solid fa-envelope text-skPink-500 mr-2"></i> อีเมล: admission@sks.ac.th</li>
             </ul>
           </div>
@@ -1269,11 +1268,18 @@
   </div>
 
   <!-- ========================================================
-       JAVASCRIPT LOGIC (FRONTEND + GAS BRIDGE + MOCK FALLBACK)
+       JAVASCRIPT LOGIC (FRONTEND + GAS BRIDGE + GITHUB PAGES)
        ======================================================== -->
   <script>
-    // ตรวจสอบว่ากำลังรันอยู่บน Google Apps Script หรือเปิดพรีวิวไฟล์ HTML ทั่วไป
+    // =========================================================================
+    // [สำคัญ] นำลิงก์ Web App URL ที่ได้จากการ Deploy Google Apps Script มาวางที่นี่
+    // ตัวอย่าง: 'https://script.google.com/macros/s/AKfycbx.../exec'
+    // =========================================================================
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzrgElbnudfd_9ljchdBraNFn8BN1qI9S1QaXTaHAcnZ-oRyPUbCbUoXkZFT16VlADvOQ/exec';
+
+    // ตรวจสอบว่ากำลังรันอยู่บน Google Apps Script หรือโฮสต์ภายนอก (เช่น GitHub Pages)
     const isGAS = typeof google !== 'undefined' && google.script && google.script.run;
+    const isGitHubConnected = GAS_WEB_APP_URL && GAS_WEB_APP_URL.startsWith('https://script.google.com/');
 
     // State กลางของแอปพลิเคชัน
     let currentSession = {
@@ -1285,27 +1291,27 @@
     let adminApplications = [];
     let chartTracksInstance = null;
     let chartStatusInstance = null;
-    let countdownInterval = null;
+    let countdownTimer = null;
 
-    // ฐานข้อมูลจำลองกรณีเปิดพรีวิวนอก Google Apps Script (เพื่อให้ทดสอบได้ครบทุกปุ่มทันที)
-    const mockDB = {
-      settings: { CLOSING_DATE: '2027-03-15T16:30:00' },
+    // ฐานข้อมูลจำลองกรณีเปิดดูพรีวิวโดยยังไม่ได้เชื่อมต่อ GAS
+    let mockDB = {
       preRegs: [
-        { appId: 'SK2570-0001', nationalId: '1199900000001', buyerName: 'ด.ช.รักเรียน เพียรศึกษา', gradeLevel: 'ม.1' }
+        { appId: 'SK2570-0001', nationalId: '1199900000001', buyerName: 'ด.ช.รักเรียน เพียรศึกษา (ตัวอย่าง ม.1)', gradeLevel: 'ม.1' },
+        { appId: 'SK2570-0002', nationalId: '1199900000002', buyerName: 'น.ส.ใจดี มีเมตตา (ตัวอย่าง ม.4)', gradeLevel: 'ม.4' }
       ],
       applications: [
         {
           appId: 'SK2570-0001', regType: 'PRE_BOUGHT', nationalId: '1199900000001',
           prefix: 'เด็กชาย', firstName: 'รักเรียน', lastName: 'เพียรศึกษา', birthDate: '12/04/2557',
-          phone: '0812345678', oldSchool: 'โรงเรียนอนุบาลสระบุรี', gpax: '3.92',
+          phone: '0812345678', oldSchool: 'โรงเรียนอนุบาลสระบุรี', gpax: '3.85',
           parentName: 'นายสมศักดิ์ เพียรศึกษา', parentRelation: 'บิดา', parentPhone: '0899998888',
-          address: '123 ต.ปากเพรียว อ.เมือง จ.สระบุรี', gradeLevel: 'ม.1', track: 'ห้องเรียนพิเศษ',
-          plan1: 'โครงการ SMTE (วิทย์-คณิต-เทคโนโลยี)', plan2: '-',
-          photoUrl: 'https://placehold.co/150x200/FCE4EC/E91E63?text=Student',
-          doc1Url: '#', doc2Url: '#', status: 'เอกสารครบถ้วน',
-          adminNote: 'เอกสารถูกต้องครบถ้วน อนุมัติเข้าสอบ', seatNumber: '1001', examRoom: 'อาคาร 1 ห้อง 101'
+          address: '123 ถ.พหลโยธิน ต.ปากเพรียว อ.เมือง จ.สระบุรี 18000',
+          gradeLevel: 'ม.1', track: 'ห้องเรียนพิเศษ', plan1: 'โครงการ SMTE (วิทย์-คณิต)', plan2: 'โครงการ MEP (ภาษาอังกฤษ)',
+          photoUrl: '', doc1Url: 'https://drive.google.com', doc2Url: 'https://drive.google.com',
+          status: 'เอกสารครบถ้วน', adminNote: 'เอกสารถูกต้องครบถ้วน พิมพ์บัตรสอบได้', seatNumber: '10001', examRoom: 'อาคาร 1 ห้อง 101'
         }
-      ]
+      ],
+      settings: { CLOSING_DATE: '2027-03-15T16:30:00' }
     };
 
     // ==========================================
@@ -1316,74 +1322,72 @@
       loadInitialPublicData();
     });
 
-    function callBackend(action, payload = {}) {
-      return new Promise((resolve) => {
-        if (isGAS) {
+    async function callBackend(action, payload = {}) {
+      // กรณีที่ 1: รันภายใน Google Apps Script โดยตรง
+      if (isGAS) {
+        return new Promise((resolve) => {
           google.script.run
             .withSuccessHandler((res) => resolve(res))
             .withFailureHandler((err) => resolve({ success: false, message: err.message }))
             .apiHandler(action, payload);
-        } else {
-          setTimeout(() => resolve(mockBackendRouter(action, payload)), 400);
+        });
+      }
+
+      // กรณีที่ 2: โฮสต์ไฟล์ index.html บน GitHub Pages และเชื่อมต่อกับ GAS Web App
+      if (isGitHubConnected) {
+        try {
+          // ใช้ text/plain เพื่อหลีกเลี่ยง CORS Preflight (OPTIONS) ของเบราว์เซอร์เวลาส่งไป Google Apps Script
+          const response = await fetch(GAS_WEB_APP_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: action, payload: payload })
+          });
+          const result = await response.json();
+          return result;
+        } catch (err) {
+          return {
+            success: false,
+            message: 'ไม่สามารถเชื่อมต่อ Google Apps Script ได้ กรุณาตรวจสอบการตั้งค่า Deploy เป็น "ทุกคน (Anyone)": ' + err.message
+          };
         }
+      }
+
+      // กรณีที่ 3: ยังไม่ได้ใส่ URL (ทำงานในโหมดจำลองข้อมูล Mock Data)
+      return new Promise((resolve) => {
+        setTimeout(() => resolve(mockBackendRouter(action, payload)), 400);
       });
     }
 
     async function loadInitialPublicData() {
-      // เริ่มนับถอยหลังด้วยค่าเริ่มต้นทันทีโดยไม่ต้องรอฐานข้อมูลโหลดเสร็จ
+      // เริ่มต้นนับถอยหลังทันทีด้วยค่าเริ่มต้น เพื่อไม่ให้นาฬิกาค้างที่ 00
       startCountdown('2027-03-15T16:30:00');
-      
+
       const res = await callBackend('getPublicSettings');
       if (res && res.success) {
-        document.getElementById('statTotal').textContent = res.stats.total;
+        document.getElementById('statTotal').innerText = (res.stats && res.stats.total !== undefined) ? res.stats.total : '0';
         if (res.settings && res.settings.CLOSING_DATE) {
           startCountdown(res.settings.CLOSING_DATE);
         }
       } else {
-        document.getElementById('statTotal').textContent = '0';
+        document.getElementById('statTotal').innerText = '0';
       }
     }
 
-    function startCountdown(targetDateStr) {
-      let parsedTime = new Date(targetDateStr).getTime();
-      // กรณีรูปแบบวันที่จาก Google Sheets ไม่เป็นมาตรฐาน ISO ให้ใช้ค่าสำรอง
-      if (isNaN(parsedTime)) {
-        parsedTime = new Date('2027-03-15T16:30:00+07:00').getTime();
-      }
-
-      if (countdownInterval) clearInterval(countdownInterval);
-
-      const updateTimer = () => {
-        const now = new Date().getTime();
-        const diff = Math.max(0, parsedTime - now);
-        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-        const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-        const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-        const secs = Math.floor((diff % (1000 * 60)) / 1000);
-
-        document.getElementById('cd-days').textContent = String(days).padStart(2, '0');
-        document.getElementById('cd-hours').textContent = String(hours).padStart(2, '0');
-        document.getElementById('cd-mins').textContent = String(mins).padStart(2, '0');
-        document.getElementById('cd-secs').textContent = String(secs).padStart(2, '0');
-      };
-
-      updateTimer(); // อัปเดตตัวเลขทันทีโดยไม่ต้องรอครบ 1 วินาทีแรก
-      countdownInterval = setInterval(updateTimer, 1000);
-    }
-
     // ==========================================
-    // 2. UI HELPERS (LOADER, ALERTS, MODALS)
+    // 2. UI HELPERS (LOADER, CUSTOM ALERT, MENU)
     // ==========================================
-    function showLoader(title = 'กำลังโหลดข้อมูล...', sub = 'กรุณารอสักครู่ ระบบกำลังเชื่อมต่อฐานข้อมูล') {
-      document.getElementById('loaderTitle').textContent = title;
-      document.getElementById('loaderSub').textContent = sub;
-      document.getElementById('globalLoader').classList.remove('hidden');
-      document.getElementById('globalLoader').classList.add('flex');
+    function showLoader(title = 'กำลังโหลดข้อมูล...', sub = 'กรุณารอสักครู่ ระบบกำลังดำเนินการ') {
+      document.getElementById('loaderTitle').innerText = title;
+      document.getElementById('loaderSub').innerText = sub;
+      const el = document.getElementById('globalLoader');
+      el.classList.remove('hidden');
+      el.classList.add('flex');
     }
 
     function hideLoader() {
-      document.getElementById('globalLoader').classList.add('hidden');
-      document.getElementById('globalLoader').classList.remove('flex');
+      const el = document.getElementById('globalLoader');
+      el.classList.add('hidden');
+      el.classList.remove('flex');
     }
 
     function showAlert(title, message, type = 'info') {
@@ -1391,10 +1395,9 @@
       const iconBox = document.getElementById('alertIconBox');
       const icon = document.getElementById('alertIcon');
       
-      document.getElementById('alertTitle').textContent = title;
-      document.getElementById('alertMessage').textContent = message;
+      document.getElementById('alertTitle').innerText = title;
+      document.getElementById('alertMessage').innerText = message;
       document.getElementById('alertCancelBtn').classList.add('hidden');
-      document.getElementById('alertConfirmBtn').onclick = closeAlert;
 
       if (type === 'success') {
         iconBox.className = 'w-10 h-10 rounded-full flex items-center justify-center bg-emerald-50 text-emerald-600 text-xl';
@@ -1412,8 +1415,9 @@
     }
 
     function closeAlert() {
-      document.getElementById('customAlertModal').classList.add('hidden');
-      document.getElementById('customAlertModal').classList.remove('flex');
+      const modal = document.getElementById('customAlertModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
     function toggleMobileMenu() {
@@ -1421,43 +1425,92 @@
     }
 
     function showSyllabusModal(grade) {
-      showAlert(
-        `ระเบียบการรับสมัคร ระดับชั้น ${grade} ปีการศึกษา 2570`,
-        `โรงเรียนสวนกุหลาบวิทยาลัย สระบุรี เปิดรับสมัครนักเรียนชั้น ${grade} ประเภทห้องเรียนพิเศษ และห้องเรียนปกติ ผู้สมัครต้องมีคุณสมบัติครบถ้วนตามประกาศของโรงเรียน และเตรียมเอกสาร ปพ.1 สำเนาทะเบียนบ้าน และรูปถ่ายขนาด 1.5 นิ้ว เพื่ออัปโหลดในระบบ`
-      );
+      if (grade === 'ม.1') {
+        showAlert(
+          'ระเบียบการรับสมัคร ระดับชั้น ม.1 ปีการศึกษา 2570',
+          'เปิดรับสมัคร 2 ประเภทหลัก: 1) ห้องเรียนพิเศษ (SMTE และ MEP) รับ 108 คน ใช้เกรดเฉลี่ย ป.4-ป.5 ไม่ต่ำกว่า 3.00  2) ห้องเรียนปกติและความสามารถพิเศษ รับ 360 คน สอบคัดเลือกวันที่ 28 มีนาคม 2570 ณ โรงเรียนสวนกุหลาบวิทยาลัย สระบุรี'
+        );
+      } else {
+        showAlert(
+          'ระเบียบการรับสมัคร ระดับชั้น ม.4 ปีการศึกษา 2570',
+          'เปิดรับสมัคร 2 ประเภทหลัก: 1) ห้องเรียนพิเศษ (SMTE / พสวท.สมทบ / MEP / เตรียมวิศวะฯ) รับ 96 คน  2) ห้องเรียนปกติ (วิทย์-คณิต, ศิลป์-คำนวณ, ศิลป์-ภาษาจีน/ญี่ปุ่น, ไทย-สังคม) รับ 320 คน สอบคัดเลือกวันที่ 29 มีนาคม 2570'
+        );
+      }
     }
 
     // ==========================================
-    // 3. APPLICANT AUTHENTICATION & WIZARD FLOW
+    // 3. COUNTDOWN TIMER
+    // ==========================================
+    function startCountdown(targetDateStr) {
+      if (countdownTimer) clearInterval(countdownTimer);
+
+      let parsedTime = Date.parse(targetDateStr);
+      if (isNaN(parsedTime) && typeof targetDateStr === 'string') {
+        parsedTime = Date.parse(targetDateStr.replace(' ', 'T'));
+      }
+      const target = isNaN(parsedTime) ? new Date('2027-03-15T16:30:00').getTime() : parsedTime;
+
+      const updateClock = () => {
+        const now = new Date().getTime();
+        const diff = target - now;
+
+        if (diff <= 0) {
+          clearInterval(countdownTimer);
+          document.getElementById('cd-days').innerText = '00';
+          document.getElementById('cd-hours').innerText = '00';
+          document.getElementById('cd-mins').innerText = '00';
+          document.getElementById('cd-secs').innerText = '00';
+          return;
+        }
+
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const secs = Math.floor((diff % (1000 * 60)) / 1000);
+
+        document.getElementById('cd-days').innerText = String(days).padStart(2, '0');
+        document.getElementById('cd-hours').innerText = String(hours).padStart(2, '0');
+        document.getElementById('cd-mins').innerText = String(mins).padStart(2, '0');
+        document.getElementById('cd-secs').innerText = String(secs).padStart(2, '0');
+      };
+
+      updateClock();
+      countdownTimer = setInterval(updateClock, 1000);
+    }
+
+    // ==========================================
+    // 4. APPLICANT AUTHENTICATION FLOW
     // ==========================================
     function openApplyAuthModal(presetGrade = null) {
       if (presetGrade) {
         document.getElementById('f_gradeLevel').value = presetGrade;
         updatePlanOptions();
       }
-      document.getElementById('applyAuthModal').classList.remove('hidden');
-      document.getElementById('applyAuthModal').classList.add('flex');
+      const modal = document.getElementById('applyAuthModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
     }
 
     function closeApplyAuthModal() {
-      document.getElementById('applyAuthModal').classList.add('hidden');
-      document.getElementById('applyAuthModal').classList.remove('flex');
+      const modal = document.getElementById('applyAuthModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
-    function switchAuthTab(mode) {
-      const tabPre = document.getElementById('tabPreBought');
-      const tabWalk = document.getElementById('tabWalkIn');
+    function switchAuthTab(tab) {
+      const btnPre = document.getElementById('tabPreBought');
+      const btnWalk = document.getElementById('tabWalkIn');
       const formPre = document.getElementById('formAuthPreBought');
       const formWalk = document.getElementById('formAuthWalkIn');
 
-      if (mode === 'PRE_BOUGHT') {
-        tabPre.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-white text-skPink-600 shadow-xs transition';
-        tabWalk.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+      if (tab === 'PRE_BOUGHT') {
+        btnPre.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-white text-skPink-600 shadow-xs transition';
+        btnWalk.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
         formPre.classList.remove('hidden');
         formWalk.classList.add('hidden');
       } else {
-        tabWalk.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-white text-skBlue-600 shadow-xs transition';
-        tabPre.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+        btnWalk.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-white text-skBlue-600 shadow-xs transition';
+        btnPre.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
         formWalk.classList.remove('hidden');
         formPre.classList.add('hidden');
       }
@@ -1468,12 +1521,12 @@
       const appId = document.getElementById('authAppId').value.trim();
       const nationalId = document.getElementById('authNidPre').value.trim();
 
-      showLoader('กำลังตรวจสอบเลขใบสมัคร...', 'กำลังตรวจสอบสิทธิ์การสมัครกับฐานข้อมูลโรงเรียน');
+      showLoader('กำลังตรวจสอบสิทธิ์ใบสมัคร...', 'ตรวจสอบเลขใบสมัครและเลขประจำตัวประชาชน');
       const res = await callBackend('verifyApplicantLogin', { appId, nationalId });
       hideLoader();
 
       if (!res.success) {
-        showAlert('เข้าสู่ระบบไม่สำเร็จ', res.message, 'error');
+        showAlert('ไม่สามารถเข้าสู่ระบบได้', res.message, 'error');
         return;
       }
 
@@ -1483,8 +1536,9 @@
         nationalId: res.nationalId,
         existingData: res.existingData
       };
+
       closeApplyAuthModal();
-      openApplicationWizard(res);
+      openApplicationWizard(res.presetGrade);
     }
 
     async function handleAuthWalkIn(e) {
@@ -1492,7 +1546,7 @@
       const nationalId = document.getElementById('authNidWalkIn').value.trim();
       const teacherCode = document.getElementById('authTeacherCode').value.trim();
 
-      showLoader('กำลังยืนยันรหัสผ่านของครู...', 'ตรวจสอบสิทธิ์เจ้าหน้าที่รับสมัครโรงเรียน');
+      showLoader('กำลังยืนยันรหัสผ่านครูผู้รับสมัคร...', 'ตรวจสอบสิทธิ์เจ้าหน้าที่รับสมัครที่โรงเรียน');
       const res = await callBackend('verifyTeacherCode', { nationalId, teacherCode });
       hideLoader();
 
@@ -1507,27 +1561,31 @@
         nationalId: res.nationalId,
         existingData: res.existingData
       };
+
       closeApplyAuthModal();
-      openApplicationWizard(res);
+      openApplicationWizard();
     }
 
-    function openApplicationWizard(authInfo) {
+    // ==========================================
+    // 5. 3-STEP APPLICATION WIZARD
+    // ==========================================
+    function openApplicationWizard(presetGrade = null) {
       document.getElementById('fullApplicationForm').reset();
-      document.getElementById('wizDisplayAppId').textContent = currentSession.appId;
-      document.getElementById('wizBadgeType').textContent = currentSession.regType === 'PRE_BOUGHT' 
-        ? 'ซื้อใบสมัครล่วงหน้า' 
-        : `สมัครที่โรงเรียน (โดย ${authInfo.teacherName || 'ครูผู้รับสมัคร'})`;
-      
+      document.getElementById('wizDisplayAppId').innerText = currentSession.appId;
+      document.getElementById('wizBadgeType').innerText = currentSession.regType === 'PRE_BOUGHT' ? 'ซื้อใบสมัครแล้ว' : 'สมัครที่โรงเรียน (ยืนยันโดยครู)';
       document.getElementById('f_nationalId').value = currentSession.nationalId;
 
-      if (authInfo.presetGrade) {
-        document.getElementById('f_gradeLevel').value = authInfo.presetGrade;
-        updatePlanOptions();
+      if (presetGrade) {
+        document.getElementById('f_gradeLevel').value = presetGrade;
       }
+      updatePlanOptions();
 
-      // ถ้ามีข้อมูลเก่าที่เคยกรอกไว้ ให้นำมาเติมอัตโนมัติ (กรณีเข้ามาแก้ไขเอกสาร)
-      if (currentSession.existingData) {
-        const d = currentSession.existingData;
+      // ซ่อนป้ายแจ้งไฟล์เดิมก่อน
+      ['prev_photo', 'prev_doc1', 'prev_doc2'].forEach(id => document.getElementById(id).classList.add('hidden'));
+
+      // หากเคยกรอกข้อมูลไว้แล้ว ให้นำข้อมูลเดิมมาใส่ในฟอร์ม
+      const d = currentSession.existingData;
+      if (d) {
         document.getElementById('f_prefix').value = d.prefix || 'เด็กชาย';
         document.getElementById('f_firstName').value = d.firstName || '';
         document.getElementById('f_lastName').value = d.lastName || '';
@@ -1539,44 +1597,47 @@
         document.getElementById('f_parentRelation').value = d.parentRelation || 'บิดา';
         document.getElementById('f_parentPhone').value = d.parentPhone || '';
         document.getElementById('f_address').value = d.address || '';
-        document.getElementById('f_gradeLevel').value = d.gradeLevel || 'ม.1';
-        document.getElementById('f_track').value = d.track || 'ห้องเรียนพิเศษ';
+        if (d.gradeLevel) document.getElementById('f_gradeLevel').value = d.gradeLevel;
+        if (d.track) document.getElementById('f_track').value = d.track;
         updatePlanOptions();
-        document.getElementById('f_plan1').value = d.plan1 || '';
-        document.getElementById('f_plan2').value = d.plan2 || '';
+        if (d.plan1) document.getElementById('f_plan1').value = d.plan1;
+        if (d.plan2) document.getElementById('f_plan2').value = d.plan2;
 
         if (d.photoUrl) document.getElementById('prev_photo').classList.remove('hidden');
         if (d.doc1Url) document.getElementById('prev_doc1').classList.remove('hidden');
         if (d.doc2Url) document.getElementById('prev_doc2').classList.remove('hidden');
-      } else {
-        document.getElementById('prev_photo').classList.add('hidden');
-        document.getElementById('prev_doc1').classList.add('hidden');
-        document.getElementById('prev_doc2').classList.add('hidden');
       }
 
       goWizardStep(1);
-      document.getElementById('applicationWizardModal').classList.remove('hidden');
-      document.getElementById('applicationWizardModal').classList.add('flex');
+      const modal = document.getElementById('applicationWizardModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
     }
 
     function closeWizardModal() {
-      document.getElementById('applicationWizardModal').classList.add('hidden');
-      document.getElementById('applicationWizardModal').classList.remove('flex');
+      const modal = document.getElementById('applicationWizardModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
     function goWizardStep(step) {
-      // Validate step 1 before moving to 2
+      // ตรวจสอบความครบถ้วนก่อนข้าม Step
       if (step === 2) {
-        if (!document.getElementById('f_firstName').value || !document.getElementById('f_lastName').value || !document.getElementById('f_oldSchool').value) {
-          showAlert('ข้อมูลไม่ครบถ้วน', 'กรุณากรอกชื่อ นามสกุล และโรงเรียนเดิมให้ครบถ้วนก่อนดำเนินการต่อ', 'error');
-          return;
+        const req1 = ['f_firstName', 'f_lastName', 'f_birthDate', 'f_oldSchool', 'f_gpax', 'f_phone'];
+        for (let id of req1) {
+          if (!document.getElementById(id).value.trim()) {
+            showAlert('กรุณากรอกข้อมูลให้ครบถ้วน', 'กรุณากรอกข้อมูลในส่วนที่ 1 ให้ครบทุกช่องที่มีเครื่องหมาย * ก่อนดำเนินการต่อ', 'error');
+            return;
+          }
         }
       }
-      // Validate step 2 before moving to 3
       if (step === 3) {
-        if (!document.getElementById('f_parentName').value || !document.getElementById('f_parentPhone').value || !document.getElementById('f_address').value) {
-          showAlert('ข้อมูลไม่ครบถ้วน', 'กรุณากรอกข้อมูลผู้ปกครองและที่อยู่ให้ครบถ้วนก่อนดำเนินการต่อ', 'error');
-          return;
+        const req2 = ['f_parentName', 'f_parentPhone', 'f_address'];
+        for (let id of req2) {
+          if (!document.getElementById(id).value.trim()) {
+            showAlert('กรุณากรอกข้อมูลผู้ปกครอง', 'กรุณากรอกชื่อผู้ปกครอง เบอร์โทรศัพท์ และที่อยู่ให้ครบถ้วน', 'error');
+            return;
+          }
         }
       }
 
@@ -1585,7 +1646,7 @@
         const circle = document.getElementById(`stepCircle${s}`);
         const label = document.getElementById(`stepLabel${s}`);
         if (s <= step) {
-          circle.className = 'w-8 h-8 rounded-full bg-skPink-600 text-white font-bold text-sm flex items-center justify-center';
+          circle.className = 'w-8 h-8 rounded-full bg-skPink-600 text-white font-bold text-sm flex items-center justify-center shadow-xs';
           label.className = 'text-xs sm:text-sm font-bold text-skPink-600';
         } else {
           circle.className = 'w-8 h-8 rounded-full bg-slate-200 text-slate-600 font-bold text-sm flex items-center justify-center';
@@ -1600,72 +1661,81 @@
     function updatePlanOptions() {
       const grade = document.getElementById('f_gradeLevel').value;
       const track = document.getElementById('f_track').value;
-      const plan1 = document.getElementById('f_plan1');
-      const plan2 = document.getElementById('f_plan2');
+      const p1 = document.getElementById('f_plan1');
+      const p2 = document.getElementById('f_plan2');
 
       let options = [];
       if (grade === 'ม.1') {
         if (track === 'ห้องเรียนพิเศษ') {
-          options = ['โครงการ SMTE (วิทย์-คณิต-เทคโนโลยี)', 'โครงการ MEP (Mini English Program)'];
+          options = ['โครงการห้องเรียนพิเศษ SMTE (วิทย์-คณิต-เทคโนโลยี)', 'โครงการห้องเรียนพิเศษ MEP (Mini English Program)'];
         } else if (track === 'ห้องเรียนปกติ') {
           options = ['ห้องเรียนปกติ (ในเขตพื้นที่บริการ)', 'ห้องเรียนปกติ (นอกเขตพื้นที่บริการ)'];
         } else {
-          options = ['ความสามารถพิเศษ ด้านดนตรี/นาฏศิลป์', 'ความสามารถพิเศษ ด้านกีฬา', 'ความสามารถพิเศษ ด้านศิลปะ'];
+          options = ['ความสามารถพิเศษ ด้านดนตรี/นาฏศิลป์', 'ความสามารถพิเศษ ด้านกีฬา', 'ความสามารถพิเศษ ด้านทัศนศิลป์'];
         }
       } else {
         if (track === 'ห้องเรียนพิเศษ') {
-          options = ['โครงการ SMTE / พสวท. (สมทบ)', 'โครงการ MEP (ภาษาอังกฤษ)', 'โครงการเตรียมวิศวกรรมศาสตร์'];
+          options = ['โครงการ SMTE / พสวท. (สมทบ)', 'โครงการ MEP (ภาษาอังกฤษ)', 'โครงการเตรียมวิศวกรรมศาสตร์และเทคโนโลยี'];
         } else if (track === 'ห้องเรียนปกติ') {
-          options = ['แผนการเรียน วิทยาศาสตร์ - คณิตศาสตร์', 'แผนการเรียน ศิลป์ - คำนวณ (คณิต-อังกฤษ)', 'แผนการเรียน ศิลป์ - ภาษาจีน', 'แผนการเรียน ศิลป์ - ภาษาญี่ปุ่น', 'แผนการเรียน ไทย - สังคม - ธุรกิจ'];
+          options = ['แผนการเรียนวิทยาศาสตร์ - คณิตศาสตร์', 'แผนการเรียนคณิตศาสตร์ - ภาษาอังกฤษ (ศิลป์-คำนวณ)', 'แผนการเรียนภาษาจีน / ภาษาญี่ปุ่น', 'แผนการเรียนไทย - สังคม / ธุรกิจ'];
         } else {
-          options = ['ความสามารถพิเศษ ด้านกีฬา', 'ความสามารถพิเศษ ด้านดนตรีและศิลปะ'];
+          options = ['ความสามารถพิเศษ ด้านดนตรี/กีฬา/ศิลปะ (ม.4)'];
         }
       }
 
-      plan1.innerHTML = options.map(o => `<option value="${o}">${o}</option>`).join('');
-      plan2.innerHTML = `<option value="-">-- ไม่เลือกอันดับสำรอง --</option>` + options.map(o => `<option value="${o}">${o}</option>`).join('');
+      p1.innerHTML = options.map(o => `<option value="${o}">${o}</option>`).join('');
+      p2.innerHTML = `<option value="-">-- ไม่เลือกแผนสำรอง --</option>` + options.map(o => `<option value="${o}">${o}</option>`).join('');
     }
 
-    // แปลงไฟล์เป็น Base64 เพื่อส่งไปยัง Google Apps Script
+    // แปลงไฟล์เป็น Base64 สำหรับส่งไปบันทึกบน Google Drive
     function readFileAsBase64(fileInput) {
       return new Promise((resolve) => {
-        const file = fileInput.files[0];
-        if (!file) {
+        if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
           resolve(null);
           return;
         }
+        const file = fileInput.files[0];
+        if (file.size > 5 * 1024 * 1024) {
+          resolve({ error: `ไฟล์ ${file.name} มีขนาดเกิน 5MB` });
+          return;
+        }
         const reader = new FileReader();
-        reader.onload = () => {
-          resolve({
-            name: file.name,
-            mimeType: file.type,
-            data: reader.result
-          });
-        };
+        reader.onload = () => resolve({
+          name: file.name,
+          mimeType: file.type,
+          data: reader.result
+        });
+        reader.onerror = () => resolve(null);
         reader.readAsDataURL(file);
       });
     }
 
     async function handleFinalSubmit(e) {
       e.preventDefault();
-      
-      const hasExisting = !!currentSession.existingData;
-      const photoInput = document.getElementById('file_photo');
-      const doc1Input = document.getElementById('file_doc1');
-      const doc2Input = document.getElementById('file_doc2');
 
-      if (!hasExisting && (!photoInput.files[0] || !doc1Input.files[0] || !doc2Input.files[0])) {
-        showAlert('กรุณาแนบเอกสารให้ครบถ้วน', 'กรุณาอัปโหลดรูปถ่ายนักเรียน ใบ ปพ.1 และสำเนาทะเบียนบ้านให้ครบทั้ง 3 รายการ', 'error');
+      const hasExisting = !!currentSession.existingData;
+      const fPhoto = document.getElementById('file_photo');
+      const fDoc1 = document.getElementById('file_doc1');
+      const fDoc2 = document.getElementById('file_doc2');
+
+      if (!hasExisting && (!fPhoto.files.length || !fDoc1.files.length || !fDoc2.files.length)) {
+        showAlert('กรุณาแนบเอกสารให้ครบทั้ง 3 รายการ', 'กรุณาอัปโหลด รูปถ่ายนักเรียน, ใบ ปพ.1 และสำเนาทะเบียนบ้าน ให้ครบถ้วน', 'error');
         return;
       }
 
-      showLoader('กำลังส่งใบสมัครและอัปโหลดไฟล์...', 'ระบบกำลังจัดคิวและบันทึกเอกสารลง Google Drive กรุณาอย่าปิดหน้าต่างนี้');
+      showLoader('กำลังบันทึกใบสมัครและอัปโหลดเอกสาร...', 'ระบบกำลังจัดคิวบันทึกข้อมูลลงฐานข้อมูลและ Google Drive ห้ามปิดหน้าต่างนี้');
 
       const [photoFile, doc1File, doc2File] = await Promise.all([
-        readFileAsBase64(photoInput),
-        readFileAsBase64(doc1Input),
-        readFileAsBase64(doc2Input)
+        readFileAsBase64(fPhoto),
+        readFileAsBase64(fDoc1),
+        readFileAsBase64(fDoc2)
       ]);
+
+      if ((photoFile && photoFile.error) || (doc1File && doc1File.error) || (doc2File && doc2File.error)) {
+        hideLoader();
+        showAlert('ขนาดไฟล์ใหญ่เกินกำหนด', 'กรุณาอัปโหลดไฟล์ที่มีขนาดไม่เกิน 5MB ต่อไฟล์', 'error');
+        return;
+      }
 
       const payload = {
         appId: currentSession.appId,
@@ -1694,108 +1764,100 @@
       const res = await callBackend('submitApplication', payload);
       hideLoader();
 
-      if (res.isQueueFull) {
-        showAlert('คิวการส่งข้อมูลหนาแน่น', res.message, 'info');
-        return;
-      }
-
       if (!res.success) {
-        showAlert('ส่งใบสมัครไม่สำเร็จ', res.message, 'error');
+        showAlert(res.isQueueFull ? 'คิวการส่งข้อมูลหนาแน่น' : 'เกิดข้อผิดพลาด', res.message, 'error');
         return;
       }
 
       closeWizardModal();
+      loadInitialPublicData();
       showAlert(
-        'ส่งใบสมัครสำเร็จเรียบร้อย!',
-        `เลขใบสมัครของคุณคือ ${res.appId} ขณะนี้อยู่ในขั้นตอน "รอเจ้าหน้าที่ตรวจสอบเอกสาร" คุณสามารถติดตามสถานะและพิมพ์บัตรสอบได้ที่ส่วนตรวจสอบสถานะด้านล่าง`,
+        'ส่งใบสมัครออนไลน์สำเร็จเรียบร้อย!',
+        `เลขที่ใบสมัครของคุณคือ ${res.appId} ขณะนี้อยู่ในสถานะ "รอตรวจสอบ" เจ้าหน้าที่จะตรวจสอบเอกสารภายใน 24 ชั่วโมง คุณสามารถเช็กสถานะและพิมพ์บัตรสอบได้ที่เมนูตรวจสอบสถานะ`,
         'success'
       );
-      
-      // นำเลขบัตรประชาชนไปใส่ในช่องตรวจสอบสถานะให้อัตโนมัติ
+
+      // นำเลขบัตรไปใส่ในช่องตรวจสอบสถานะให้อัตโนมัติ
       document.getElementById('statusNationalId').value = currentSession.nationalId;
-      loadInitialPublicData();
+      document.getElementById('status-section').scrollIntoView({ behavior: 'smooth' });
+      handleCheckStatus(new Event('submit'));
     }
 
     // ==========================================
-    // 4. CHECK STATUS & PRINT EXAM CARD
+    // 6. CHECK STATUS & EXAM CARD RENDERING
     // ==========================================
     async function handleCheckStatus(e) {
-      e.preventDefault();
+      if (e) e.preventDefault();
       const nid = document.getElementById('statusNationalId').value.trim();
       if (nid.length !== 13) {
-        showAlert('รูปแบบไม่ถูกต้อง', 'กรุณากรอกเลขประจำตัวประชาชน 13 หลัก', 'error');
+        showAlert('ข้อมูลไม่ถูกต้อง', 'กรุณากรอกเลขประจำตัวประชาชน 13 หลักให้ครบถ้วน', 'error');
         return;
       }
 
-      showLoader('กำลังค้นหาข้อมูลผู้สมัคร...', 'กำลังตรวจสอบสถานะล่าสุดจากฐานข้อมูล');
+      showLoader('กำลังค้นหาข้อมูลผู้สมัคร...', 'ตรวจสอบสถานะจากฐานข้อมูลโรงเรียน');
       const res = await callBackend('checkStatus', { nationalId: nid });
       hideLoader();
 
       const container = document.getElementById('statusResultContainer');
-      const cardWrapper = document.getElementById('examCardWrapper');
       const banner = document.getElementById('statusBanner');
       const statusText = document.getElementById('resStatusText');
-      const noteText = document.getElementById('resAdminNote');
+      const adminNote = document.getElementById('resAdminNote');
       const actionBtns = document.getElementById('resActionBtns');
+      const cardWrapper = document.getElementById('examCardWrapper');
 
       if (!res.success) {
         container.classList.add('hidden');
-        showAlert('ไม่พบข้อมูล', res.message, 'error');
+        showAlert('ไม่พบข้อมูลการสมัคร', res.message, 'error');
         return;
       }
 
-      const d = res.data;
+      const app = res.data;
       container.classList.remove('hidden');
+      statusText.innerText = app.status;
+      adminNote.innerText = app.adminNote ? `หมายเหตุจากเจ้าหน้าที่: ${app.adminNote}` : 'กรุณาติดตามสถานะการตรวจสอบเอกสารอย่างสม่ำเสมอ';
       actionBtns.innerHTML = '';
 
-      if (d.status === 'เอกสารครบถ้วน') {
+      if (app.status === 'เอกสารครบถ้วน') {
         banner.className = 'p-5 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-900 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4';
-        statusText.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i> เอกสารครบถ้วน (อนุมัติเข้าสอบ)`;
-        noteText.textContent = d.adminNote || 'เอกสารผ่านการตรวจสอบเรียบร้อยแล้ว สามารถสั่งพิมพ์บัตรประจำตัวผู้สอบได้ทันที';
-        
-        // เติมข้อมูลลงบัตรสอบ
-        document.getElementById('cardSeatNo').textContent = d.seatNumber || '1001';
-        document.getElementById('cardAppId').textContent = d.appId;
-        document.getElementById('cardFullName').textContent = `${d.prefix}${d.firstName} ${d.lastName}`;
-        document.getElementById('cardNid').textContent = d.nationalId;
-        document.getElementById('cardGradeTrack').textContent = `ระดับชั้น ${d.gradeLevel} (${d.track})`;
-        document.getElementById('cardPlan').textContent = d.plan1;
-        document.getElementById('cardRoom').textContent = d.examRoom || 'อาคาร 1 ห้อง 101';
-
-        if (d.photoUrl && d.photoUrl.startsWith('http')) {
-          // แสดงรูปภาพถ้าเป็นลิงก์รูปภาพโดยตรง
-          document.getElementById('cardPhotoImg').src = d.photoUrl;
-          document.getElementById('cardPhotoImg').classList.remove('hidden');
-          document.getElementById('cardPhotoPlaceholder').classList.add('hidden');
-        }
-
         cardWrapper.classList.remove('hidden');
-      } else if (d.status === 'แก้ไขเอกสาร') {
+        populateExamCard(app);
+      } else if (app.status === 'แก้ไขเอกสาร') {
         banner.className = 'p-5 rounded-2xl border border-rose-200 bg-rose-50 text-rose-900 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4';
-        statusText.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-600 mr-1.5"></i> กรุณาแก้ไขเอกสาร`;
-        noteText.textContent = `หมายเหตุจากเจ้าหน้าที่: ${d.adminNote || 'เอกสารบางรายการไม่ชัดเจน กรุณาเข้าสู่ระบบเพื่ออัปโหลดใหม่'}`;
         cardWrapper.classList.add('hidden');
-        
-        actionBtns.innerHTML = `
-          <button onclick="openApplyAuthModal()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition">
-            <i class="fa-solid fa-pen mr-1"></i> เข้าสู่ระบบเพื่อแก้ไขเอกสาร
-          </button>
-        `;
+        actionBtns.innerHTML = `<button onclick="openApplyAuthModal()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition">เข้าสู่ระบบเพื่อแก้ไขเอกสาร</button>`;
       } else {
         banner.className = 'p-5 rounded-2xl border border-amber-200 bg-amber-50 text-amber-900 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4';
-        statusText.innerHTML = `<i class="fa-solid fa-hourglass-half text-amber-600 mr-1.5"></i> รอเจ้าหน้าที่ตรวจสอบเอกสาร`;
-        noteText.textContent = `เลขใบสมัคร: ${d.appId} (${d.prefix}${d.firstName} ${d.lastName}) — เจ้าหน้าที่กำลังตรวจสอบเอกสาร เมื่ออนุมัติแล้วจึงจะพิมพ์บัตรสอบได้`;
         cardWrapper.classList.add('hidden');
+        actionBtns.innerHTML = `<span class="px-3 py-1.5 rounded-xl bg-amber-200/60 text-amber-900 text-xs font-semibold"><i class="fa-solid fa-hourglass-half mr-1"></i> รอเจ้าหน้าที่อนุมัติจึงจะพิมพ์บัตรสอบได้</span>`;
+      }
+    }
+
+    function populateExamCard(app) {
+      document.getElementById('cardSeatNo').innerText = app.seatNumber || '10001';
+      document.getElementById('cardAppId').innerText = app.appId;
+      document.getElementById('cardFullName').innerText = `${app.prefix}${app.firstName} ${app.lastName}`;
+      document.getElementById('cardNid').innerText = app.nationalId;
+      document.getElementById('cardGradeTrack').innerText = `ชั้น ${app.gradeLevel} (${app.track})`;
+      document.getElementById('cardPlan').innerText = app.plan1;
+      document.getElementById('cardRoom').innerText = app.examRoom || 'อาคาร 1 ห้อง 101';
+
+      const img = document.getElementById('cardPhotoImg');
+      const ph = document.getElementById('cardPhotoPlaceholder');
+      if (app.photoUrl && app.photoUrl.startsWith('http')) {
+        img.src = app.photoUrl;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+      } else {
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
       }
     }
 
     // ==========================================
-    // 5. ADMIN DASHBOARD & CRUD OPERATIONS
+    // 7. ADMIN DASHBOARD & CRUD MANAGEMENT
     // ==========================================
     function openAdminModal() {
       document.getElementById('adminModal').classList.remove('hidden');
-      document.getElementById('adminLoginBox').classList.remove('hidden');
-      document.getElementById('adminDashboardBox').classList.add('hidden');
     }
 
     function closeAdminModal() {
@@ -1807,7 +1869,7 @@
       const username = document.getElementById('admUser').value.trim();
       const password = document.getElementById('admPass').value.trim();
 
-      showLoader('กำลังตรวจสอบสิทธิ์ผู้ดูแลระบบ...', 'เข้าสู่ระบบหลังบ้านโรงเรียนสวนกุหลาบวิทยาลัย สระบุรี');
+      showLoader('กำลังเข้าสู่ระบบหลังบ้าน...', 'ตรวจสอบสิทธิ์ผู้ดูแลระบบ');
       const res = await callBackend('adminLogin', { username, password });
       hideLoader();
 
@@ -1835,52 +1897,52 @@
     }
 
     async function loadAdminData() {
-      showLoader('กำลังโหลดข้อมูล Dashboard...', 'ดึงข้อมูลผู้สมัครและสถิติล่าสุด');
+      showLoader('กำลังโหลดข้อมูล Dashboard...', 'ดึงข้อมูลผู้สมัครล่าสุดจาก Google Sheets');
       const res = await callBackend('getAdminDashboardData');
       hideLoader();
 
-      if (!res || !res.success) {
-        if (res && res.needsSetup) {
-          showAlert('ยังไม่มีฐานข้อมูล', 'กรุณากดปุ่มสีเขียว "สร้างฐานข้อมูลอัตโนมัติ (Google Sheets)" ด้านบนขวาเพื่อเริ่มต้นใช้งาน', 'info');
+      if (!res.success) {
+        if (res.needsSetup) {
+          showAlert('ยังไม่มีตารางฐานข้อมูล', 'กรุณากดปุ่มสีเขียว "สร้างฐานข้อมูลอัตโนมัติ (Google Sheets)" ด้านบนขวาเพื่อเริ่มต้นใช้งาน', 'info');
         } else {
-          showAlert('ไม่สามารถโหลดข้อมูลได้', (res && res.message) ? res.message : 'การเชื่อมต่อฐานข้อมูลขัดข้อง กรุณากดรีเฟรชข้อมูลอีกครั้ง', 'error');
+          showAlert('ดึงข้อมูลไม่สำเร็จ', res.message || 'ไม่สามารถเชื่อมต่อฐานข้อมูลได้', 'error');
         }
         return;
       }
 
       adminApplications = Array.isArray(res.applications) ? res.applications : [];
-      renderAdminStatsAndCharts();
+      updateAdminKPIsAndCharts();
       renderAdminTable(adminApplications);
     }
 
-    function renderAdminStatsAndCharts() {
+    function updateAdminKPIsAndCharts() {
       const total = adminApplications.length;
       const m1 = adminApplications.filter(a => a.gradeLevel === 'ม.1').length;
       const m4 = adminApplications.filter(a => a.gradeLevel === 'ม.4').length;
       const approved = adminApplications.filter(a => a.status === 'เอกสารครบถ้วน').length;
-      const pending = total - approved;
+      const pending = adminApplications.filter(a => a.status !== 'เอกสารครบถ้วน').length;
 
-      document.getElementById('admStatTotal').textContent = total;
-      document.getElementById('admStatM1').textContent = m1;
-      document.getElementById('admStatM4').textContent = m4;
-      document.getElementById('admStatApproved').textContent = approved;
-      document.getElementById('admStatPending').textContent = pending;
+      document.getElementById('admStatTotal').innerText = total;
+      document.getElementById('admStatM1').innerText = m1;
+      document.getElementById('admStatM4').innerText = m4;
+      document.getElementById('admStatApproved').innerText = approved;
+      document.getElementById('admStatPending').innerText = pending;
 
-      // กราฟแท่ง: แยกตามระดับชั้นและประเภท
+      // กราฟแท่ง: แยกระดับชั้นและประเภท
+      const m1Spec = adminApplications.filter(a => a.gradeLevel === 'ม.1' && a.track === 'ห้องเรียนพิเศษ').length;
+      const m1Norm = adminApplications.filter(a => a.gradeLevel === 'ม.1' && a.track !== 'ห้องเรียนพิเศษ').length;
+      const m4Spec = adminApplications.filter(a => a.gradeLevel === 'ม.4' && a.track === 'ห้องเรียนพิเศษ').length;
+      const m4Norm = adminApplications.filter(a => a.gradeLevel === 'ม.4' && a.track !== 'ห้องเรียนพิเศษ').length;
+
       const ctx1 = document.getElementById('chartTracks').getContext('2d');
       if (chartTracksInstance) chartTracksInstance.destroy();
       chartTracksInstance = new Chart(ctx1, {
         type: 'bar',
         data: {
-          labels: ['ม.1 ห้องพิเศษ', 'ม.1 ห้องปกติ', 'ม.4 ห้องพิเศษ', 'ม.4 ห้องปกติ'],
+          labels: ['ม.1 ห้องพิเศษ', 'ม.1 ปกติ/ความสามารถ', 'ม.4 ห้องพิเศษ', 'ม.4 ปกติ/ความสามารถ'],
           datasets: [{
             label: 'จำนวนผู้สมัคร (คน)',
-            data: [
-              adminApplications.filter(a => a.gradeLevel === 'ม.1' && a.track === 'ห้องเรียนพิเศษ').length,
-              adminApplications.filter(a => a.gradeLevel === 'ม.1' && a.track !== 'ห้องเรียนพิเศษ').length,
-              adminApplications.filter(a => a.gradeLevel === 'ม.4' && a.track === 'ห้องเรียนพิเศษ').length,
-              adminApplications.filter(a => a.gradeLevel === 'ม.4' && a.track !== 'ห้องเรียนพิเศษ').length
-            ],
+            data: [m1Spec, m1Norm, m4Spec, m4Norm],
             backgroundColor: ['#E91E63', '#F48FB1', '#0288D1', '#81D4FA'],
             borderRadius: 8
           }]
@@ -1889,6 +1951,9 @@
       });
 
       // กราฟโดนัท: สถานะเอกสาร
+      const editCount = adminApplications.filter(a => a.status === 'แก้ไขเอกสาร').length;
+      const waitCount = adminApplications.filter(a => a.status === 'รอตรวจสอบ').length;
+
       const ctx2 = document.getElementById('chartStatus').getContext('2d');
       if (chartStatusInstance) chartStatusInstance.destroy();
       chartStatusInstance = new Chart(ctx2, {
@@ -1896,11 +1961,7 @@
         data: {
           labels: ['เอกสารครบถ้วน', 'รอตรวจสอบ', 'แก้ไขเอกสาร'],
           datasets: [{
-            data: [
-              approved,
-              adminApplications.filter(a => a.status === 'รอตรวจสอบ').length,
-              adminApplications.filter(a => a.status === 'แก้ไขเอกสาร').length
-            ],
+            data: [approved, waitCount, editCount],
             backgroundColor: ['#10B981', '#F59E0B', '#EF4444'],
             borderWidth: 0
           }]
@@ -1921,44 +1982,43 @@
         if (app.status === 'เอกสารครบถ้วน') badgeClass = 'bg-emerald-100 text-emerald-800';
         if (app.status === 'แก้ไขเอกสาร') badgeClass = 'bg-rose-100 text-rose-800';
 
-        const safeAppId = String(app.appId || '-');
-        const safeNid = String(app.nationalId || '-');
-        const safePrefix = String(app.prefix || '');
-        const safeFirst = String(app.firstName || '');
-        const safeLast = String(app.lastName || '');
-        const safeGrade = String(app.gradeLevel || '-');
-        const safePlan = String(app.plan1 || '-');
-        const safeStatus = String(app.status || 'รอตรวจสอบ');
-        const safeNote = String(app.adminNote || '');
+        const regBadge = app.regType === 'PRE_BOUGHT' 
+          ? '<span class="text-[10px] px-2 py-0.5 rounded bg-skPink-50 text-skPink-600 font-semibold">ซื้อใบสมัคร</span>'
+          : '<span class="text-[10px] px-2 py-0.5 rounded bg-skBlue-50 text-skBlue-600 font-semibold">สมัครที่โรงเรียน</span>';
+
+        const docLinks = `
+          <div class="flex flex-wrap gap-1.5">
+            ${app.photoUrl ? `<a href="${app.photoUrl}" target="_blank" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700"><i class="fa-solid fa-image text-skPink-500"></i> รูป</a>` : ''}
+            ${app.doc1Url ? `<a href="${app.doc1Url}" target="_blank" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700"><i class="fa-solid fa-file-lines text-skBlue-500"></i> ปพ.1</a>` : ''}
+            ${app.doc2Url ? `<a href="${app.doc2Url}" target="_blank" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700"><i class="fa-solid fa-house text-emerald-500"></i> ทบ.บ้าน</a>` : ''}
+            ${(!app.photoUrl && !app.doc1Url && !app.doc2Url) ? '<span class="text-slate-400">-</span>' : ''}
+          </div>
+        `;
 
         return `
           <tr class="hover:bg-slate-50/80 transition">
             <td class="p-3.5">
-              <span class="font-bold text-slate-800 block">${safeAppId}</span>
-              <span class="text-[10px] text-slate-400">${app.regType === 'PRE_BOUGHT' ? 'ซื้อใบสมัคร' : 'สมัครหน้าโรงเรียน'}</span>
+              <div class="font-bold font-mono text-slate-800">${app.appId || '-'}</div>
+              <div class="mt-1">${regBadge}</div>
             </td>
             <td class="p-3.5">
-              <span class="font-semibold text-slate-800 block">${safePrefix}${safeFirst} ${safeLast}</span>
-              <span class="text-[11px] font-mono text-slate-500">${safeNid}</span>
+              <div class="font-semibold text-slate-800">${app.prefix || ''}${app.firstName || ''} ${app.lastName || ''}</div>
+              <div class="text-slate-500 font-mono text-[11px]">${app.nationalId || '-'} | โทร: ${app.phone || '-'}</div>
             </td>
             <td class="p-3.5">
-              <span class="font-bold ${safeGrade === 'ม.1' ? 'text-skPink-600' : 'text-skBlue-600'}">${safeGrade}</span>
-              <span class="text-slate-600 block text-[11px]">${safePlan}</span>
+              <span class="font-bold text-skBlue-600">${app.gradeLevel || '-'}</span> • <span class="text-slate-600">${app.track || '-'}</span>
+              <div class="text-[11px] text-slate-500 truncate max-w-[200px]">${app.plan1 || '-'}</div>
             </td>
-            <td class="p-3.5 space-x-1">
-              ${app.photoUrl ? `<a href="${app.photoUrl}" target="_blank" class="inline-block px-2 py-1 rounded bg-slate-100 hover:bg-skPink-50 text-skPink-600 font-medium">รูปถ่าย</a>` : ''}
-              ${app.doc1Url ? `<a href="${app.doc1Url}" target="_blank" class="inline-block px-2 py-1 rounded bg-slate-100 hover:bg-skBlue-50 text-skBlue-600 font-medium">ปพ.1</a>` : ''}
-              ${app.doc2Url ? `<a href="${app.doc2Url}" target="_blank" class="inline-block px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">ทะเบียนบ้าน</a>` : ''}
-            </td>
+            <td class="p-3.5">${docLinks}</td>
             <td class="p-3.5">
-              <span class="px-2.5 py-1 rounded-full font-semibold text-[11px] ${badgeClass}">${safeStatus}</span>
-              ${safeNote ? `<span class="block text-[10px] text-slate-400 mt-1 max-w-[160px] truncate">${safeNote}</span>` : ''}
+              <span class="px-2.5 py-1 rounded-full font-semibold text-[11px] ${badgeClass}">${app.status || 'รอตรวจสอบ'}</span>
+              <div class="text-[10px] text-slate-400 mt-1">ที่นั่ง: ${app.seatNumber || '-'}</div>
             </td>
-            <td class="p-3.5 text-right space-x-1 whitespace-nowrap">
-              <button onclick="openAdminEditModal('${safeAppId}')" class="px-2.5 py-1.5 rounded-lg bg-skBlue-50 text-skBlue-600 hover:bg-skBlue-100 font-semibold transition" title="ตรวจเอกสาร / แก้ไข">
+            <td class="p-3.5 text-right space-x-1">
+              <button onclick="openAdminEditModal('${app.appId}')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 font-semibold transition" title="ตรวจสอบ/แก้ไข">
                 <i class="fa-solid fa-pen-to-square"></i> ตรวจ/แก้ไข
               </button>
-              <button onclick="handleAdminDelete('${safeAppId}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold transition" title="ลบข้อมูล">
+              <button onclick="handleDeleteApplicant('${app.appId}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold transition" title="ลบข้อมูล">
                 <i class="fa-solid fa-trash"></i>
               </button>
             </td>
@@ -1970,10 +2030,10 @@
     function filterAdminTable() {
       const q = document.getElementById('admSearchInput').value.toLowerCase();
       const filtered = adminApplications.filter(a => 
-        a.appId.toLowerCase().includes(q) ||
-        a.firstName.toLowerCase().includes(q) ||
-        a.lastName.toLowerCase().includes(q) ||
-        a.nationalId.includes(q)
+        (a.appId && a.appId.toLowerCase().includes(q)) ||
+        (a.firstName && a.firstName.toLowerCase().includes(q)) ||
+        (a.lastName && a.lastName.toLowerCase().includes(q)) ||
+        (a.nationalId && a.nationalId.includes(q))
       );
       renderAdminTable(filtered);
     }
@@ -1982,23 +2042,27 @@
       const modal = document.getElementById('adminEditModal');
       if (appId) {
         const app = adminApplications.find(a => a.appId === appId);
-        document.getElementById('admEditTitle').textContent = `ตรวจสอบเอกสาร / แก้ไขข้อมูล (${app.appId})`;
+        document.getElementById('admEditTitle').innerText = `ตรวจสอบเอกสาร / แก้ไขข้อมูล (${app.appId})`;
+        document.getElementById('edit_isNew').value = 'false';
         document.getElementById('edit_appId').value = app.appId;
+        document.getElementById('edit_appId').readOnly = true;
         document.getElementById('edit_nationalId').value = app.nationalId;
-        document.getElementById('edit_prefix').value = app.prefix;
+        document.getElementById('edit_prefix').value = app.prefix || 'เด็กชาย';
         document.getElementById('edit_firstName').value = app.firstName;
         document.getElementById('edit_lastName').value = app.lastName;
         document.getElementById('edit_gradeLevel').value = app.gradeLevel;
         document.getElementById('edit_track').value = app.track;
         document.getElementById('edit_plan1').value = app.plan1;
         document.getElementById('edit_phone').value = app.phone;
-        document.getElementById('edit_seatNumber').value = app.seatNumber || '';
-        document.getElementById('edit_examRoom').value = app.examRoom || '';
+        document.getElementById('edit_seatNumber').value = app.seatNumber;
+        document.getElementById('edit_examRoom').value = app.examRoom;
         document.getElementById('edit_status').value = app.status;
         document.getElementById('edit_adminNote').value = app.adminNote || '';
       } else {
-        document.getElementById('admEditTitle').textContent = 'เพิ่มข้อมูลผู้สมัครใหม่ (โดยเจ้าหน้าที่)';
+        document.getElementById('admEditTitle').innerText = 'เพิ่มข้อมูลผู้สมัครใหม่ (โดยเจ้าหน้าที่)';
+        document.getElementById('edit_isNew').value = 'true';
         document.getElementById('edit_appId').value = '';
+        document.getElementById('edit_appId').readOnly = false;
         document.getElementById('edit_nationalId').value = '';
         document.getElementById('edit_firstName').value = '';
         document.getElementById('edit_lastName').value = '';
@@ -2006,7 +2070,7 @@
         document.getElementById('edit_plan1').value = 'ห้องเรียนปกติ';
         document.getElementById('edit_phone').value = '';
         document.getElementById('edit_seatNumber').value = '';
-        document.getElementById('edit_examRoom').value = '';
+        document.getElementById('edit_examRoom').value = 'อาคาร 1 ห้อง 101';
         document.getElementById('edit_status').value = 'เอกสารครบถ้วน';
         document.getElementById('edit_adminNote').value = '';
       }
@@ -2015,8 +2079,9 @@
     }
 
     function closeAdminEditModal() {
-      document.getElementById('adminEditModal').classList.add('hidden');
-      document.getElementById('adminEditModal').classList.remove('flex');
+      const modal = document.getElementById('adminEditModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
     async function handleAdminSaveApplicant(e) {
@@ -2028,8 +2093,8 @@
         firstName: document.getElementById('edit_firstName').value.trim(),
         lastName: document.getElementById('edit_lastName').value.trim(),
         gradeLevel: document.getElementById('edit_gradeLevel').value,
-        track: document.getElementById('edit_track').value,
-        plan1: document.getElementById('edit_plan1').value,
+        track: document.getElementById('edit_track').value.trim(),
+        plan1: document.getElementById('edit_plan1').value.trim(),
         phone: document.getElementById('edit_phone').value.trim(),
         seatNumber: document.getElementById('edit_seatNumber').value.trim(),
         examRoom: document.getElementById('edit_examRoom').value.trim(),
@@ -2050,32 +2115,23 @@
       }
     }
 
-    function handleAdminDelete(appId) {
-      const modal = document.getElementById('customAlertModal');
-      document.getElementById('alertTitle').textContent = 'ยืนยันการลบข้อมูล';
-      document.getElementById('alertMessage').textContent = `คุณต้องการลบข้อมูลใบสมัครเลขที่ ${appId} ออกจากระบบใช่หรือไม่? การกระทำนี้ไม่สามารถกู้คืนได้`;
-      
-      const cancelBtn = document.getElementById('alertCancelBtn');
-      const confirmBtn = document.getElementById('alertConfirmBtn');
-      cancelBtn.classList.remove('hidden');
-      confirmBtn.onclick = async () => {
-        closeAlert();
-        showLoader('กำลังลบข้อมูล...', 'กำลังลบรายการออกจากฐานข้อมูล');
-        const res = await callBackend('deleteApplicant', { appId });
-        hideLoader();
-        if (res.success) {
-          showAlert('ลบข้อมูลสำเร็จ', res.message, 'success');
-          loadAdminData();
-        }
-      };
+    async function handleDeleteApplicant(appId) {
+      showLoader('กำลังลบข้อมูลผู้สมัคร...', 'ดำเนินการลบแถวข้อมูลออกจาก Google Sheets');
+      const res = await callBackend('deleteApplicant', { appId });
+      hideLoader();
 
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+      if (res.success) {
+        showAlert('ลบข้อมูลสำเร็จ', res.message, 'success');
+        loadAdminData();
+      } else {
+        showAlert('ลบข้อมูลไม่สำเร็จ', res.message, 'error');
+      }
     }
 
     function openPreRegModal() {
-      document.getElementById('preRegModal').classList.remove('hidden');
-      document.getElementById('preRegModal').classList.add('flex');
+      const modal = document.getElementById('preRegModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
     }
 
     async function handleAddPreReg(e) {
@@ -2086,63 +2142,62 @@
         buyerName: document.getElementById('pre_name').value.trim(),
         gradeLevel: document.getElementById('pre_grade').value
       };
-      showLoader('กำลังเพิ่มสิทธิ์เลขใบสมัคร...', 'บันทึกข้อมูลลงตาราง PreRegistrations');
+
+      showLoader('กำลังเพิ่มสิทธิ์เลขใบสมัคร...', 'บันทึกลงตาราง PreRegistrations');
       const res = await callBackend('addPreRegCode', payload);
       hideLoader();
+
       if (res.success) {
         document.getElementById('preRegModal').classList.add('hidden');
-        showAlert('เพิ่มสิทธิ์สำเร็จ', `เพิ่มเลขใบสมัคร ${payload.appId} เรียบร้อยแล้ว`, 'success');
+        showAlert('เพิ่มสิทธิ์ใบสมัครสำเร็จ', `เพิ่มเลขใบสมัคร ${payload.appId} เรียบร้อยแล้ว นักเรียนสามารถใช้เข้าระบบได้ทันที`, 'success');
+      } else {
+        showAlert('เกิดข้อผิดพลาด', res.message, 'error');
       }
     }
 
     // ==========================================
-    // 6. MOCK BACKEND ROUTER (สำหรับทดสอบพรีวิวในเบราว์เซอร์)
+    // 8. MOCK ROUTER (ทำงานอัตโนมัติหากเปิดดูนอก GAS)
     // ==========================================
     function mockBackendRouter(action, payload) {
       if (action === 'getPublicSettings') {
-        return {
-          success: true,
-          settings: mockDB.settings,
-          stats: { total: mockDB.applications.length, m1: 1, m4: 0 }
-        };
+        return { success: true, settings: mockDB.settings, stats: { total: mockDB.applications.length } };
+      }
+      if (action === 'initDatabase') {
+        return { success: true, message: 'จำลองการสร้างฐานข้อมูลเรียบร้อย (เมื่อนำไปวางบน Google Apps Script จะสร้างชีตจริงให้อัตโนมัติ)' };
       }
       if (action === 'verifyApplicantLogin') {
         const found = mockDB.preRegs.find(p => p.appId === payload.appId.toUpperCase() && p.nationalId === payload.nationalId);
-        if (!found) return { success: false, message: 'ทดสอบ: ลองใช้เลขใบสมัคร SK2570-0001 และเลข ปชช. 1199900000001' };
+        if (!found) return { success: false, message: 'ไม่พบเลขใบสมัคร (ลองใช้ SK2570-0001 / 1199900000001)' };
         const existing = mockDB.applications.find(a => a.nationalId === payload.nationalId);
         return { success: true, appId: found.appId, nationalId: found.nationalId, presetGrade: found.gradeLevel, existingData: existing };
       }
       if (action === 'verifyTeacherCode') {
-        if (payload.teacherCode !== 'TEACHER2570') return { success: false, message: 'ทดสอบ: ใช้รหัสครู TEACHER2570' };
-        const existing = mockDB.applications.find(a => a.nationalId === payload.nationalId);
-        return { success: true, appId: 'SKB2570-2099', nationalId: payload.nationalId, teacherName: 'ครูสมชาย (ทดสอบ)', existingData: existing };
+        if (payload.teacherCode !== 'TEACHER2570') return { success: false, message: 'รหัสครูไม่ถูกต้อง (รหัสทดสอบคือ TEACHER2570)' };
+        return { success: true, appId: 'SKW2570-0099', nationalId: payload.nationalId, existingData: null };
       }
       if (action === 'submitApplication') {
         const idx = mockDB.applications.findIndex(a => a.nationalId === payload.nationalId);
-        const newRec = { ...payload, status: 'รอตรวจสอบ', seatNumber: '1002', examRoom: 'อาคาร 1 ห้อง 101', photoUrl: 'https://placehold.co/150x200/FCE4EC/E91E63?text=Photo', doc1Url: '#', doc2Url: '#' };
-        if (idx > -1) mockDB.applications[idx] = newRec;
-        else mockDB.applications.push(newRec);
-        return { success: true, appId: payload.appId };
+        const record = { ...payload, status: 'รอตรวจสอบ', adminNote: '', seatNumber: '10002', examRoom: 'อาคาร 1 ห้อง 101' };
+        if (idx > -1) mockDB.applications[idx] = record;
+        else mockDB.applications.push(record);
+        return { success: true, appId: payload.appId, seatNumber: '10002', examRoom: 'อาคาร 1 ห้อง 101' };
       }
       if (action === 'checkStatus') {
-        const found = mockDB.applications.find(a => a.nationalId === payload.nationalId);
-        if (!found) return { success: false, message: 'ไม่พบข้อมูล (ทดสอบกรอก 1199900000001)' };
-        return { success: true, data: found };
+        const app = mockDB.applications.find(a => a.nationalId === payload.nationalId);
+        if (!app) return { success: false, message: 'ไม่พบเลขบัตรประชาชนนี้ในระบบ (ลองค้นหา 1199900000001)' };
+        return { success: true, data: app };
       }
       if (action === 'adminLogin') {
         if (payload.username === 'admin' && payload.password === 'sks2570') return { success: true };
-        return { success: false, message: 'ทดสอบ Admin: ใช้ admin / sks2570' };
-      }
-      if (action === 'initDatabase') {
-        return { success: true, message: 'จำลองการสร้างฐานข้อมูลใน Google Sheets เรียบร้อยแล้ว!' };
+        return { success: false, message: 'รหัสผ่านไม่ถูกต้อง (ใช้ admin / sks2570)' };
       }
       if (action === 'getAdminDashboardData') {
-        return { success: true, applications: mockDB.applications };
+        return { success: true, applications: mockDB.applications, preRegs: mockDB.preRegs };
       }
       if (action === 'saveApplicantAdmin') {
         const idx = mockDB.applications.findIndex(a => a.appId === payload.appId);
         if (idx > -1) mockDB.applications[idx] = { ...mockDB.applications[idx], ...payload };
-        else mockDB.applications.push({ ...payload, appId: 'SKA2570-0088' });
+        else mockDB.applications.push({ ...payload, appId: payload.appId || 'SKA2570-0055', regType: 'ADMIN_ADD' });
         return { success: true, message: 'บันทึกข้อมูลเรียบร้อยแล้ว' };
       }
       if (action === 'deleteApplicant') {
@@ -2151,9 +2206,9 @@
       }
       if (action === 'addPreRegCode') {
         mockDB.preRegs.push(payload);
-        return { success: true };
+        return { success: true, message: 'เพิ่มสิทธิ์สำเร็จ' };
       }
-      return { success: false, message: 'Unknown action' };
+      return { success: false, message: 'Unknown mock action' };
     }
   </script>
 </body>
